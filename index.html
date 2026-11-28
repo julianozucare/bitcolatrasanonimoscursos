@@ -89,17 +89,16 @@
          acertar 8/10 (80% ou mais) libera a próxima fase automaticamente.
 
        -------------------------------------------------------------------------
-       D) PAINEL ADMIN, CHAVES DE ACESSO, CRIPTOGRAFIA & VÍDEOS (LOCALSTORAGE)
+       D) CLOUD DATABASE (FIREBASE FIRESTORE), CRIPTOGRAFIA & PAINEL ADMIN
        -------------------------------------------------------------------------
+       - Alunos (coleção "users"), Chaves de Acesso (coleção "keys") e Vídeos
+         por fase (coleção "videos") são sincronizados em tempo real no
+         Firebase Firestore (SDK v10 ES Modules via CDN).
+       - Defesa em Profundidade: e-mail, telefone e chave utilizada são cifrados
+         no front-end (RC4 + nonce + Base64) antes do envio ao Firestore, sendo
+         descriptografados em memória apenas na autenticação e no Painel Admin.
        - Clique em "Acesso Admin" no cabeçalho superior para abrir o Painel
-         Central de Administração (gestão de chaves, aprovação/bloqueio/exclusão
-         de alunos, cópia e exportação em lote CSV/JSON).
-       - O banco de usuários ("bitcolatras_users"), sessão ("bitcolatras_session")
-         e chaves ("bitcolatras_keys") são armazenados criptografados via cifra
-         simétrica RC4 + Base64 para proteger dados sensíveis no F12.
-       - No modo Admin, também é possível navegar pelos cursos e editar a aula
-         em vídeo de cada fase ("bitcolatras_videos") com abertura em pop-up
-         flutuante de 25% da área da tela.
+         Central de Administração, gerir chaves/alunos ou editar aulas em vídeo.
   ========================================================================== -->
 
   <meta charset="UTF-8">
@@ -2873,6 +2872,84 @@
       color: var(--text-muted);
     }
 
+    /* Alertas de Rede Cloud (Firestore) & Estados de Carregamento Assíncronos */
+    #cloud-alert-root {
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9950;
+      width: min(94vw, 540px);
+      pointer-events: none;
+    }
+
+    .cloud-alert-banner {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      padding: 0.9rem 1.15rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--color-error);
+      background: color-mix(in srgb, var(--bg-color) 88%, var(--color-error) 12%);
+      color: var(--color-error);
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      line-height: 1.45;
+      box-shadow:
+        inset 0 0 14px color-mix(in srgb, var(--color-error) 22%, transparent),
+        0 0 18px color-mix(in srgb, var(--color-error) 55%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .cloud-alert-close {
+      min-width: 34px;
+      min-height: 34px;
+      border-radius: 50%;
+      border: 1px solid color-mix(in srgb, var(--color-error) 65%, transparent);
+      background: transparent;
+      color: var(--color-error);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .cloud-loading-card {
+      width: 100%;
+      max-width: 480px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .cloud-spinner {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 3px solid color-mix(in srgb, var(--neon-primary) 22%, transparent);
+      border-top-color: var(--neon-primary);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--neon-primary) 55%, transparent);
+      animation: cloudSpin 0.85s linear infinite;
+    }
+
+    @keyframes cloudSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .btn-neon.is-loading,
+    .btn-admin-mini.is-loading,
+    .admin-key-chip-btn.is-loading {
+      opacity: 0.72;
+      cursor: wait;
+      pointer-events: none;
+    }
+
     @media print {
       #bg-particles,
       .site-header,
@@ -3073,6 +3150,9 @@
   <!-- Ponto de Montagem do Modal de Acesso Admin -->
   <div id="admin-modal-root"></div>
 
+  <!-- Notificações Neon de Sincronização em Nuvem / Rede -->
+  <div id="cloud-alert-root" aria-live="assertive"></div>
+
   <!-- =========================================================================
        FOOTER — Assinatura Oficial & Slogan
   ========================================================================== -->
@@ -3086,10 +3166,115 @@
   </footer>
 
   <!-- =========================================================================
-       MOTOR JAVASCRIPT — COMPILAÇÃO MESTRE OFFLINE (OPÇÃO A)
-       COURSES_DB + AudioEngine + VisualEngine + AuthManager + AdminVideoManager + CourseUI + AuthUI
+       MOTOR JAVASCRIPT — CLOUD DATABASE (FIREBASE FIRESTORE v10 ES MODULES)
+       Firebase SDK + COURSES_DB + AudioEngine + VisualEngine + CryptoUtils +
+       AccessKeyManager + AuthManager + AdminVideoManager + AdminDashboardUI +
+       CourseUI + AuthUI
   ========================================================================== -->
-  <script>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      updateDoc,
+      deleteDoc
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCChOrSedaQMQtH6V88YQDW7uuwHIHjUmg",
+      authDomain: "julianozucare.firebaseapp.com",
+      projectId: "julianozucare",
+      storageBucket: "julianozucare.firebasestorage.app",
+      messagingSenderId: "1029718727765",
+      appId: "1:1029718727765:web:553bf1c2cfa3b6ac6e08dc",
+      measurementId: "G-8750TR3N7P"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    /* =========================================================================
+       0. UTILITÁRIO DE SINCRONIZAÇÃO EM NUVEM, ERROS DE REDE & LOADING UX
+    ========================================================================== */
+    const CloudSync = {
+      OFFLINE_MESSAGE: 'Sem ligação à rede para sincronizar dados.',
+      alertTimer: null,
+
+      isNetworkError(err) {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+        const code = String(err && err.code ? err.code : '').toLowerCase();
+        const msg = String(err && err.message ? err.message : err || '').toLowerCase();
+        return (
+          code === 'unavailable' ||
+          code === 'deadline-exceeded' ||
+          code === 'cancelled' ||
+          msg.includes('offline') ||
+          msg.includes('network') ||
+          msg.includes('failed to fetch') ||
+          msg.includes('could not reach cloud firestore')
+        );
+      },
+
+      showNetworkAlert(message = this.OFFLINE_MESSAGE) {
+        const root = document.getElementById('cloud-alert-root');
+        if (!root) return;
+
+        if (this.alertTimer) {
+          clearTimeout(this.alertTimer);
+          this.alertTimer = null;
+        }
+
+        root.innerHTML = `
+          <div class="cloud-alert-banner view-enter" role="alert">
+            <span>⚠ ${String(message).replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
+            <button type="button" class="cloud-alert-close" id="btn-close-cloud-alert" aria-label="Fechar aviso">✕</button>
+          </div>
+        `;
+
+        const closeBtn = document.getElementById('btn-close-cloud-alert');
+        if (closeBtn) {
+          closeBtn.addEventListener('click', () => {
+            root.innerHTML = '';
+          });
+        }
+
+        this.alertTimer = setTimeout(() => {
+          if (root) root.innerHTML = '';
+        }, 7000);
+      },
+
+      handleError(err) {
+        console.error('[CloudSync/Firestore]', err);
+        const msg = this.isNetworkError(err)
+          ? this.OFFLINE_MESSAGE
+          : `${this.OFFLINE_MESSAGE} (${err && err.code ? err.code : 'erro de sincronização'})`;
+        this.showNetworkAlert(this.OFFLINE_MESSAGE);
+        return msg;
+      },
+
+      setButtonLoading(btn, isLoading, loadingText = 'A guardar...') {
+        if (!btn) return;
+        if (isLoading) {
+          if (!btn.dataset.origText) {
+            btn.dataset.origText = btn.textContent.trim();
+          }
+          btn.disabled = true;
+          btn.classList.add('is-loading');
+          btn.textContent = loadingText;
+        } else {
+          btn.disabled = false;
+          btn.classList.remove('is-loading');
+          if (btn.dataset.origText) {
+            btn.textContent = btn.dataset.origText;
+            delete btn.dataset.origText;
+          }
+        }
+      }
+    };
+
     (() => {
       'use strict';
 
@@ -4688,59 +4873,70 @@
       };
 
       /* =======================================================================
-         4B. GERENCIADOR DE CHAVES DE ACESSO (AccessKeyManager)
-         Controla o banco "bitcolatras_keys" (criptografado no localStorage).
+         4B. GERENCIADOR DE CHAVES DE ACESSO — FIRESTORE (AccessKeyManager)
+         Coleção "keys": ID do documento é a própria chave de acesso.
       ======================================================================== */
       const AccessKeyManager = {
-        STORAGE_KEY: 'bitcolatras_keys',
+        COLLECTION: 'keys',
 
         normalizeKey(key) {
-          return String(key || '').trim().toUpperCase();
+          return String(key || '')
+            .trim()
+            .toUpperCase()
+            .replace(/\//g, '-');
         },
 
-        loadKeys() {
-          try {
-            const raw = localStorage.getItem(this.STORAGE_KEY);
-            if (!raw) return [];
-            const parsed = CryptoUtils.decryptJson(raw, []);
-            if (!Array.isArray(parsed)) return [];
-            return [...new Set(parsed.map((k) => this.normalizeKey(k)).filter(Boolean))];
-          } catch {
-            return [];
-          }
+        async loadKeys() {
+          const snapshot = await getDocs(collection(db, this.COLLECTION));
+          const items = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data() || {};
+            items.push({
+              key: this.normalizeKey(docSnap.id),
+              createdAt: data.createdAt || ''
+            });
+          });
+          items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+          return items.map((i) => i.key).filter(Boolean);
         },
 
-        saveKeys(keys) {
-          const clean = [...new Set(keys.map((k) => this.normalizeKey(k)).filter(Boolean))];
-          localStorage.setItem(this.STORAGE_KEY, CryptoUtils.encryptJson(clean));
-          return clean;
-        },
-
-        addKey(rawKey) {
+        async addKey(rawKey) {
           const normalized = this.normalizeKey(rawKey);
           if (normalized.length < 4) {
             return { ok: false, error: 'A chave de acesso deve ter pelo menos 4 caracteres.' };
           }
-          const keys = this.loadKeys();
-          if (keys.includes(normalized)) {
-            return { ok: false, error: 'Esta chave de acesso já está cadastrada.' };
+          try {
+            const keyRef = doc(db, this.COLLECTION, normalized);
+            const existing = await getDoc(keyRef);
+            if (existing.exists()) {
+              return { ok: false, error: 'Esta chave de acesso já está cadastrada.' };
+            }
+            await setDoc(keyRef, {
+              keyEnc: CryptoUtils.encryptString(normalized),
+              createdAt: new Date().toISOString()
+            });
+            return { ok: true, key: normalized };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
           }
-          keys.unshift(normalized);
-          this.saveKeys(keys);
-          return { ok: true, key: normalized };
         },
 
-        removeKey(rawKey) {
+        async removeKey(rawKey) {
           const normalized = this.normalizeKey(rawKey);
-          const keys = this.loadKeys().filter((k) => k !== normalized);
-          this.saveKeys(keys);
+          if (!normalized) return { ok: false };
+          try {
+            await deleteDoc(doc(db, this.COLLECTION, normalized));
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
         },
 
-        isValidKey(rawKey) {
+        async isValidKey(rawKey) {
           const normalized = this.normalizeKey(rawKey);
           if (!normalized) return false;
-          const keys = this.loadKeys();
-          return keys.includes(normalized);
+          const snap = await getDoc(doc(db, this.COLLECTION, normalized));
+          return snap.exists();
         },
 
         generateRandomKey() {
@@ -4752,14 +4948,18 @@
       };
 
       /* =======================================================================
-         5. GERENCIADOR DE AUTENTICAÇÃO CRIPTOGRAFADO & PROGRESSO (AuthManager)
+         5. GERENCIADOR DE AUTENTICAÇÃO CLOUD & CRIPTOGRAFIA RC4 (AuthManager)
+         Coleção "users": ID do documento é o e-mail normalizado do utilizador.
+         Campos pessoais (e-mail, telefone, chave utilizada) trafegam e ficam
+         cifrados com RC4+Base64 no Firestore (Defesa em Profundidade).
       ======================================================================== */
       class AuthManager {
-        static USERS_KEY = 'bitcolatras_users';
+        static USERS_COLLECTION = 'users';
         static SESSION_KEY = 'bitcolatras_session';
         static HASH_SALT = 'BITCOLATRAS_ANONIMOS::21M_SOVEREIGNTY_V1';
         static EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
         static MIN_PASSWORD_LENGTH = 6;
+        static cachedSession = null;
 
         static normalizeEmail(email) {
           return String(email || '').trim().toLowerCase();
@@ -4783,48 +4983,84 @@
           return `sha256:${CryptoUtils.sha256(`${this.HASH_SALT}:${normalized}:${password}`)}`;
         }
 
-        static loadUsers() {
-          try {
-            const raw = localStorage.getItem(this.USERS_KEY);
-            if (!raw) return {};
-            const parsed = CryptoUtils.decryptJson(raw, {});
-            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-
-            // Se estava em texto claro legado, já migra imediatamente para formato cifrado
-            if (!raw.startsWith(CryptoUtils.ENC_PREFIX)) {
-              this.saveUsers(parsed);
-            }
-            return parsed;
-          } catch {
-            return {};
+        static decryptField(value, fallback = '') {
+          if (typeof value !== 'string' || !value) return fallback;
+          if (value.startsWith(CryptoUtils.ENC_PREFIX)) {
+            const plain = CryptoUtils.decryptString(value);
+            return plain !== null ? plain : fallback;
           }
+          return value;
         }
 
-        static saveUsers(users) {
-          localStorage.setItem(this.USERS_KEY, CryptoUtils.encryptJson(users));
+        static deserializeUserDoc(docSnap) {
+          if (!docSnap || !docSnap.exists()) return null;
+          const data = docSnap.data() || {};
+          const docIdEmail = this.normalizeEmail(docSnap.id);
+          const email = this.normalizeEmail(this.decryptField(data.email, docIdEmail) || docIdEmail);
+          const phone = this.decryptField(data.telefone || data.phone, '—');
+          const accessKeyUsed = this.decryptField(data.accessKeyUsed, '—');
+
+          return {
+            email,
+            phone,
+            accessKeyUsed,
+            passwordHash: data.passwordHash || '',
+            status: data.status || 'pending',
+            celebratedApproval: Boolean(data.celebratedApproval),
+            createdAt: data.dataCadastro || data.createdAt || '',
+            progress: data.progress && typeof data.progress === 'object' ? data.progress : {}
+          };
         }
 
-        static getSession() {
+        static readLocalSessionPointer() {
           try {
             const raw = localStorage.getItem(this.SESSION_KEY);
             if (!raw) return null;
-            const session = CryptoUtils.decryptJson(raw, null);
-            if (!session || typeof session.email !== 'string') return null;
+            const parsed = CryptoUtils.decryptJson(raw, null);
+            if (!parsed || typeof parsed.email !== 'string') return null;
+            return parsed;
+          } catch {
+            return null;
+          }
+        }
 
-            const users = this.loadUsers();
-            const user = users[session.email];
-            // Bloqueio impenetrável: se usuário foi removido, bloqueado ou voltou a pendente, encerra sessão
+        static getSession() {
+          return this.cachedSession;
+        }
+
+        static async syncSession() {
+          const pointer = this.readLocalSessionPointer();
+          if (!pointer) {
+            this.cachedSession = null;
+            return null;
+          }
+
+          try {
+            const snap = await getDoc(doc(db, this.USERS_COLLECTION, this.normalizeEmail(pointer.email)));
+            const user = this.deserializeUserDoc(snap);
+            // Bloqueio impenetrável em nuvem: se removido, bloqueado ou pendente, encerra sessão
             if (!user || user.status !== 'approved') {
               this.logout();
               return null;
             }
 
-            session.progress = user.progress && typeof user.progress === 'object' ? user.progress : {};
-            session.phone = user.phone || '';
+            const session = {
+              email: user.email,
+              phone: user.phone,
+              token: pointer.token || CryptoUtils.generateSessionToken(user.email),
+              loggedInAt: pointer.loggedInAt || new Date().toISOString(),
+              progress: user.progress
+            };
+            this.cachedSession = session;
+            localStorage.setItem(this.SESSION_KEY, CryptoUtils.encryptJson({
+              email: session.email,
+              token: session.token,
+              loggedInAt: session.loggedInAt
+            }));
             return session;
-          } catch {
-            this.logout();
-            return null;
+          } catch (err) {
+            CloudSync.handleError(err);
+            return this.cachedSession;
           }
         }
 
@@ -4835,13 +5071,18 @@
             phone,
             token: CryptoUtils.generateSessionToken(normalized),
             loggedInAt: new Date().toISOString(),
-            progress
+            progress: progress && typeof progress === 'object' ? progress : {}
           };
-          localStorage.setItem(this.SESSION_KEY, CryptoUtils.encryptJson(session));
+          this.cachedSession = session;
+          localStorage.setItem(this.SESSION_KEY, CryptoUtils.encryptJson({
+            email: session.email,
+            token: session.token,
+            loggedInAt: session.loggedInAt
+          }));
           return session;
         }
 
-        static register({ email, phoneDdi, phoneNumber, accessKey, password, confirmPassword }) {
+        static async register({ email, phoneDdi, phoneNumber, accessKey, password, confirmPassword }) {
           const normalized = this.normalizeEmail(email);
 
           if (!this.isValidEmail(normalized)) {
@@ -4862,7 +5103,7 @@
           }
 
           const cleanAccessKey = AccessKeyManager.normalizeKey(accessKey);
-          if (!cleanAccessKey || !AccessKeyManager.isValidKey(cleanAccessKey)) {
+          if (!cleanAccessKey) {
             return {
               ok: false,
               field: 'accessKey',
@@ -4886,32 +5127,49 @@
             };
           }
 
-          const users = this.loadUsers();
-          if (users[normalized]) {
+          try {
+            const keyValid = await AccessKeyManager.isValidKey(cleanAccessKey);
+            if (!keyValid) {
+              return {
+                ok: false,
+                field: 'accessKey',
+                error: 'CHAVE INVÁLIDA: Esta Chave de Acesso não foi autorizada pelo Administrador.'
+              };
+            }
+
+            const userRef = doc(db, this.USERS_COLLECTION, normalized);
+            const existingSnap = await getDoc(userRef);
+            if (existingSnap.exists()) {
+              return {
+                ok: false,
+                field: 'email',
+                error: 'ERRO: Este e-mail já está registrado. Alterne para "Entrar".'
+              };
+            }
+
+            // Defesa em Profundidade: dados pessoais cifrados com RC4+Base64 antes do envio ao Firestore
+            await setDoc(userRef, {
+              email: CryptoUtils.encryptString(normalized),
+              telefone: CryptoUtils.encryptString(formattedPhone),
+              accessKeyUsed: CryptoUtils.encryptString(cleanAccessKey),
+              passwordHash: this.hashPassword(normalized, password),
+              status: 'pending',
+              celebratedApproval: false,
+              dataCadastro: new Date().toISOString(),
+              progress: {}
+            });
+
+            return { ok: true, pending: true, email: normalized };
+          } catch (err) {
             return {
               ok: false,
-              field: 'email',
-              error: 'ERRO: Este e-mail já está registrado. Alterne para "Entrar".'
+              networkError: true,
+              error: CloudSync.handleError(err)
             };
           }
-
-          // Fluxo duplo: chave válida registra com status 'pending' — NÃO cria sessão imediata
-          users[normalized] = {
-            email: normalized,
-            phone: formattedPhone,
-            accessKeyUsed: cleanAccessKey,
-            passwordHash: this.hashPassword(normalized, password),
-            status: 'pending',
-            celebratedApproval: false,
-            createdAt: new Date().toISOString(),
-            progress: {}
-          };
-
-          this.saveUsers(users);
-          return { ok: true, pending: true, email: normalized };
         }
 
-        static login(email, password) {
+        static async login(email, password) {
           const normalized = this.normalizeEmail(email);
 
           if (!this.isValidEmail(normalized)) {
@@ -4930,115 +5188,127 @@
             };
           }
 
-          const users = this.loadUsers();
-          const user = users[normalized];
-          const attemptedHash = this.hashPassword(normalized, password);
+          try {
+            const userRef = doc(db, this.USERS_COLLECTION, normalized);
+            const snap = await getDoc(userRef);
+            const user = this.deserializeUserDoc(snap);
+            const attemptedHash = this.hashPassword(normalized, password);
 
-          if (!user || user.passwordHash !== attemptedHash) {
+            if (!user || user.passwordHash !== attemptedHash) {
+              return {
+                ok: false,
+                field: 'password',
+                error: 'ACESSO NEGADO: E-mail não encontrado ou senha incorreta.'
+              };
+            }
+
+            const userStatus = user.status || 'pending';
+            if (userStatus === 'pending') {
+              return {
+                ok: false,
+                field: 'email',
+                error: 'AGUARDANDO LIBERAÇÃO: O cadastro foi recebido e aguarda a liberação do Administrador.'
+              };
+            }
+
+            if (userStatus === 'blocked') {
+              return {
+                ok: false,
+                field: 'email',
+                error: 'ACESSO BLOQUEADO: Sua conta foi bloqueada pelo Administrador.'
+              };
+            }
+
+            if (userStatus !== 'approved') {
+              return {
+                ok: false,
+                field: 'email',
+                error: 'ACESSO RESTRITO: Status da conta não autorizado.'
+              };
+            }
+
+            let showWelcomeCelebration = false;
+            if (!user.celebratedApproval) {
+              showWelcomeCelebration = true;
+              await updateDoc(userRef, { celebratedApproval: true });
+            }
+
+            const session = this.createSession(normalized, user.progress, user.phone || '');
+            return { ok: true, session, showWelcomeCelebration };
+          } catch (err) {
             return {
               ok: false,
-              field: 'password',
-              error: 'ACESSO NEGADO: E-mail não encontrado ou senha incorreta.'
+              networkError: true,
+              error: CloudSync.handleError(err)
             };
           }
-
-          const userStatus = user.status || 'pending';
-          if (userStatus === 'pending') {
-            return {
-              ok: false,
-              field: 'email',
-              error: 'AGUARDANDO LIBERAÇÃO: O cadastro foi recebido e aguarda a liberação do Administrador.'
-            };
-          }
-
-          if (userStatus === 'blocked') {
-            return {
-              ok: false,
-              field: 'email',
-              error: 'ACESSO BLOQUEADO: Sua conta foi bloqueada pelo Administrador.'
-            };
-          }
-
-          if (userStatus !== 'approved') {
-            return {
-              ok: false,
-              field: 'email',
-              error: 'ACESSO RESTRITO: Status da conta não autorizado.'
-            };
-          }
-
-          let showWelcomeCelebration = false;
-          if (!user.celebratedApproval) {
-            showWelcomeCelebration = true;
-            user.celebratedApproval = true;
-            this.saveUsers(users);
-          }
-
-          const userProgress = user.progress && typeof user.progress === 'object' ? user.progress : {};
-          const session = this.createSession(normalized, userProgress, user.phone || '');
-          return { ok: true, session, showWelcomeCelebration };
         }
 
         static logout() {
+          this.cachedSession = null;
           localStorage.removeItem(this.SESSION_KEY);
         }
 
-        static listAllUsers() {
-          const users = this.loadUsers();
-          return Object.values(users)
-            .map((u) => ({
-              email: u.email,
-              phone: u.phone || '—',
-              status: u.status || 'pending',
-              createdAt: u.createdAt || '',
-              accessKeyUsed: u.accessKeyUsed || '—',
-              celebratedApproval: Boolean(u.celebratedApproval)
-            }))
-            .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        static async listAllUsers() {
+          const snapshot = await getDocs(collection(db, this.USERS_COLLECTION));
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            const user = this.deserializeUserDoc(docSnap);
+            if (user) {
+              list.push({
+                email: user.email,
+                phone: user.phone || '—',
+                status: user.status || 'pending',
+                createdAt: user.createdAt || '',
+                accessKeyUsed: user.accessKeyUsed || '—',
+                celebratedApproval: Boolean(user.celebratedApproval)
+              });
+            }
+          });
+          return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
         }
 
-        static setUserStatus(email, nextStatus) {
-          if (!['approved', 'blocked', 'pending'].includes(nextStatus)) return false;
-          const normalized = this.normalizeEmail(email);
-          const users = this.loadUsers();
-          const user = users[normalized];
-          if (!user) return false;
-
-          const prevStatus = user.status || 'pending';
-          user.status = nextStatus;
-
-          // Se estava aguardando ou bloqueado e foi liberado agora, ativa celebração na entrada
-          if (nextStatus === 'approved' && prevStatus !== 'approved') {
-            user.celebratedApproval = false;
+        static async setUserStatus(email, nextStatus) {
+          if (!['approved', 'blocked', 'pending'].includes(nextStatus)) {
+            return { ok: false, error: 'Status inválido.' };
           }
+          const normalized = this.normalizeEmail(email);
+          try {
+            const userRef = doc(db, this.USERS_COLLECTION, normalized);
+            const snap = await getDoc(userRef);
+            if (!snap.exists()) return { ok: false, error: 'Aluno não encontrado.' };
 
-          this.saveUsers(users);
+            const prevStatus = (snap.data() || {}).status || 'pending';
+            const payload = { status: nextStatus };
 
-          // Se o usuário atualmente logado neste navegador for bloqueado/pendente, encerra sessão
-          if (nextStatus !== 'approved') {
-            const rawSession = localStorage.getItem(this.SESSION_KEY);
-            const currentSession = CryptoUtils.decryptJson(rawSession, null);
-            if (currentSession && currentSession.email === normalized) {
+            // Se estava aguardando ou bloqueado e foi liberado agora, ativa celebração na entrada
+            if (nextStatus === 'approved' && prevStatus !== 'approved') {
+              payload.celebratedApproval = false;
+            }
+
+            await updateDoc(userRef, payload);
+
+            if (nextStatus !== 'approved' && this.cachedSession && this.cachedSession.email === normalized) {
               this.logout();
             }
-          }
 
-          return true;
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
         }
 
-        static deleteUser(email) {
+        static async deleteUser(email) {
           const normalized = this.normalizeEmail(email);
-          const users = this.loadUsers();
-          if (!users[normalized]) return false;
-          delete users[normalized];
-          this.saveUsers(users);
-
-          const rawSession = localStorage.getItem(this.SESSION_KEY);
-          const currentSession = CryptoUtils.decryptJson(rawSession, null);
-          if (currentSession && currentSession.email === normalized) {
-            this.logout();
+          try {
+            await deleteDoc(doc(db, this.USERS_COLLECTION, normalized));
+            if (this.cachedSession && this.cachedSession.email === normalized) {
+              this.logout();
+            }
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
           }
-          return true;
         }
 
         static getCourseProgress(courseId) {
@@ -5093,20 +5363,12 @@
           return progress.completedPhases.includes(phaseId);
         }
 
-        static markPhaseApproved(courseId, phaseIndex, scorePercent) {
+        static async markPhaseApproved(courseId, phaseIndex, scorePercent) {
           const session = this.getSession();
           const course = COURSES_DB[courseId];
           if (!session || !course || !course.phases[phaseIndex]) return false;
           if (scorePercent < PASSING_THRESHOLD) return false;
           if (!this.isPhaseUnlocked(courseId, phaseIndex)) return false;
-
-          const users = this.loadUsers();
-          const user = users[session.email];
-          if (!user || user.status !== 'approved') return false;
-
-          if (!user.progress || typeof user.progress !== 'object') {
-            user.progress = {};
-          }
 
           const current = this.getCourseProgress(courseId);
           const phaseId = course.phases[phaseIndex].id;
@@ -5123,23 +5385,33 @@
             course.phases.length - 1
           );
 
-          user.progress[courseId] = current;
-          this.saveUsers(users);
+          const updatedProgress = {
+            ...(session.progress && typeof session.progress === 'object' ? session.progress : {}),
+            [courseId]: current
+          };
 
-          session.progress = user.progress;
-          localStorage.setItem(this.SESSION_KEY, CryptoUtils.encryptJson(session));
-          return true;
+          try {
+            await updateDoc(doc(db, this.USERS_COLLECTION, session.email), {
+              progress: updatedProgress
+            });
+            session.progress = updatedProgress;
+            this.cachedSession = session;
+            return true;
+          } catch (err) {
+            CloudSync.handleError(err);
+            return false;
+          }
         }
       }
 
       /* =======================================================================
-         5B. GERENCIADOR ADMIN & MÓDULO DE VÍDEOS POR FASE (AdminVideoManager)
-         Credenciais administrativas locais + persistência em localStorage
-         (bitcolatras_admin_mode e bitcolatras_videos) + Pop-up 25% da tela.
+         5B. GERENCIADOR ADMIN & MÓDULO DE VÍDEOS — FIRESTORE (AdminVideoManager)
+         Coleção "videos": ID do documento é o ID da fase (ex: "fase1"),
+         contendo "link" e "thumbnail". Pop-up flutuante de 25% da tela.
       ======================================================================== */
       const AdminVideoManager = {
         ADMIN_KEY: 'bitcolatras_admin_mode',
-        VIDEOS_KEY: 'bitcolatras_videos',
+        VIDEOS_COLLECTION: 'videos',
         ADMIN_USER: 'admin',
         ADMIN_PASS: '@Angel1992@',
         modalRoot: null,
@@ -5202,48 +5474,32 @@
           this.headerBtn.setAttribute('aria-label', tooltip);
         },
 
-        loadVideos() {
-          try {
-            const raw = localStorage.getItem(this.VIDEOS_KEY);
-            if (!raw) return {};
-            const parsed = JSON.parse(raw);
-            return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-          } catch {
-            return {};
-          }
-        },
-
-        saveVideos(videosMap) {
-          localStorage.setItem(this.VIDEOS_KEY, JSON.stringify(videosMap));
-        },
-
-        getVideo(phaseId) {
-          const videos = this.loadVideos();
-          const entry = videos[phaseId];
-          if (!entry || typeof entry !== 'object') return null;
-          const link = String(entry.link || '').trim();
+        async getVideo(phaseId) {
+          const snap = await getDoc(doc(db, this.VIDEOS_COLLECTION, phaseId));
+          if (!snap.exists()) return null;
+          const data = snap.data() || {};
+          const link = String(data.link || '').trim();
           if (!link) return null;
           return {
             link,
-            thumb: String(entry.thumb || '').trim()
+            thumb: String(data.thumbnail || data.thumb || '').trim()
           };
         },
 
-        saveVideo(phaseId, link, thumb) {
-          const videos = this.loadVideos();
+        async saveVideo(phaseId, link, thumbnail) {
           const cleanLink = String(link || '').trim();
-          const cleanThumb = String(thumb || '').trim();
+          const cleanThumb = String(thumbnail || '').trim();
+          const videoRef = doc(db, this.VIDEOS_COLLECTION, phaseId);
 
           if (!cleanLink) {
-            delete videos[phaseId];
+            await deleteDoc(videoRef);
           } else {
-            videos[phaseId] = {
+            await setDoc(videoRef, {
               link: cleanLink,
-              thumb: cleanThumb
-            };
+              thumbnail: cleanThumb,
+              updatedAt: new Date().toISOString()
+            });
           }
-
-          this.saveVideos(videos);
         },
 
         normalizeHttpUrl(url) {
@@ -5405,10 +5661,27 @@
           }
         },
 
-        renderPhaseVideoWidget(container, phaseId, isEditing = false) {
+        async renderPhaseVideoWidget(container, phaseId, isEditing = false, preloadedVideo = undefined) {
           if (!container) return;
 
-          const video = this.getVideo(phaseId);
+          let video = preloadedVideo;
+          if (video === undefined) {
+            container.innerHTML = `
+              <div class="video-card video-card--placeholder" role="status">
+                <span class="video-placeholder-title">A sincronizar aula...</span>
+                <span class="video-placeholder-sub">Verificando vídeo da fase na nuvem</span>
+              </div>
+            `;
+            try {
+              video = await this.getVideo(phaseId);
+            } catch (err) {
+              CloudSync.handleError(err);
+              video = null;
+            }
+          }
+
+          if (!container.isConnected) return;
+
           const adminActive = this.isAdmin();
           const thumbUrl = this.resolveThumbUrl(video);
 
@@ -5481,7 +5754,7 @@
                   <div id="video-editor-feedback" class="auth-feedback" role="alert" aria-live="assertive"></div>
 
                   <div class="video-editor-actions">
-                    <button type="submit" class="neon-box neon-box--success btn-neon btn-neon--compact">
+                    <button type="submit" id="btn-save-phase-video" class="neon-box neon-box--success btn-neon btn-neon--compact">
                       Salvar Vídeo
                     </button>
                     <button type="button" id="btn-cancel-video-editor" class="neon-box btn-neon btn-neon--compact">
@@ -5520,7 +5793,7 @@
           if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
               AudioEngine.playSelect();
-              this.renderPhaseVideoWidget(container, phaseId, !isEditing);
+              this.renderPhaseVideoWidget(container, phaseId, !isEditing, video);
             });
           }
 
@@ -5528,16 +5801,23 @@
           if (cancelBtn) {
             cancelBtn.addEventListener('click', () => {
               AudioEngine.playSelect();
-              this.renderPhaseVideoWidget(container, phaseId, false);
+              this.renderPhaseVideoWidget(container, phaseId, false, video);
             });
           }
 
           const removeBtn = container.querySelector('#btn-remove-phase-video');
           if (removeBtn) {
-            removeBtn.addEventListener('click', () => {
-              AudioEngine.playSelect();
-              this.saveVideo(phaseId, '', '');
-              this.renderPhaseVideoWidget(container, phaseId, false);
+            removeBtn.addEventListener('click', async () => {
+              CloudSync.setButtonLoading(removeBtn, true, 'A guardar...');
+              try {
+                await this.saveVideo(phaseId, '', '');
+                AudioEngine.playSelect();
+                this.renderPhaseVideoWidget(container, phaseId, false, null);
+              } catch (err) {
+                AudioEngine.playFailure();
+                CloudSync.handleError(err);
+                CloudSync.setButtonLoading(removeBtn, false);
+              }
             });
           }
 
@@ -5546,8 +5826,9 @@
             const linkInput = editorForm.querySelector('#video-link-input');
             const thumbInput = editorForm.querySelector('#video-thumb-input');
             const feedback = editorForm.querySelector('#video-editor-feedback');
+            const saveBtn = editorForm.querySelector('#btn-save-phase-video');
 
-            editorForm.addEventListener('submit', (e) => {
+            editorForm.addEventListener('submit', async (e) => {
               e.preventDefault();
               const rawLink = linkInput ? linkInput.value.trim() : '';
               const rawThumb = thumbInput ? thumbInput.value.trim() : '';
@@ -5584,18 +5865,34 @@
                 return;
               }
 
-              this.saveVideo(phaseId, normalizedLink, normalizedThumb);
-              AudioEngine.playSelect();
-              this.renderPhaseVideoWidget(container, phaseId, false);
+              CloudSync.setButtonLoading(saveBtn, true, 'A guardar...');
+              try {
+                await this.saveVideo(phaseId, normalizedLink, normalizedThumb);
+                AudioEngine.playSelect();
+                this.renderPhaseVideoWidget(container, phaseId, false, {
+                  link: normalizedLink,
+                  thumb: normalizedThumb
+                });
+              } catch (err) {
+                AudioEngine.playFailure();
+                const errMsg = CloudSync.handleError(err);
+                if (feedback) {
+                  feedback.className = 'auth-feedback';
+                  feedback.textContent = errMsg;
+                  void feedback.offsetWidth;
+                  feedback.classList.add('is-error');
+                }
+                CloudSync.setButtonLoading(saveBtn, false);
+              }
             });
           }
         }
       };
 
       /* =======================================================================
-         5C. PAINEL DE ADMINISTRAÇÃO CENTRAL (AdminDashboardUI)
-         Gestão de Chaves de Acesso (bitcolatras_keys), Tabela de Alunos
-         Descriptografada em Memória, Ações Rápidas e Ações em Lote.
+         5C. PAINEL DE ADMINISTRAÇÃO CENTRAL — FIRESTORE (AdminDashboardUI)
+         Gestão de Chaves de Acesso (coleção "keys"), Tabela de Alunos
+         Descriptografada em Memória (coleção "users"), Ações Rápidas e Lote.
       ======================================================================== */
       const AdminDashboardUI = {
         root: null,
@@ -5659,7 +5956,7 @@
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         },
 
-        render() {
+        async render(initialToast = null, initialToastError = false) {
           if (!this.root) this.root = document.getElementById('app');
           if (!this.root) return;
           if (!AdminVideoManager.isAdmin()) {
@@ -5668,13 +5965,44 @@
           }
 
           CourseUI.currentView = 'admin';
-          this.root.classList.add('app--top');
+          this.root.classList.remove('app--top');
+          this.root.innerHTML = `
+            <section class="cloud-loading-card neon-box view-enter" role="status">
+              <div class="cloud-spinner" aria-hidden="true"></div>
+              <h1 class="auth-title neon-text-primary">A sincronizar...</h1>
+              <p class="auth-subtitle">Carregando chaves e cadastros criptografados da nuvem.</p>
+            </section>
+          `;
 
-          const students = AuthManager.listAllUsers();
+          let students = [];
+          let keys = [];
+          try {
+            [students, keys] = await Promise.all([
+              AuthManager.listAllUsers(),
+              AccessKeyManager.loadKeys()
+            ]);
+          } catch (err) {
+            CloudSync.handleError(err);
+            this.root.innerHTML = `
+              <section class="cloud-loading-card neon-box neon-box--error view-enter" role="alert">
+                <h1 class="auth-title neon-text-error">Erro de Ligação</h1>
+                <p class="auth-subtitle">${escapeHtml(CloudSync.OFFLINE_MESSAGE)}</p>
+                <button type="button" id="btn-retry-admin-load" class="neon-box btn-neon">
+                  Tentar Novamente
+                </button>
+              </section>
+            `;
+            const retryBtn = document.getElementById('btn-retry-admin-load');
+            if (retryBtn) {
+              retryBtn.addEventListener('click', () => this.render());
+            }
+            return;
+          }
+
+          this.root.classList.add('app--top');
           const validEmails = new Set(students.map((s) => s.email));
           this.selectedEmails = new Set([...this.selectedEmails].filter((e) => validEmails.has(e)));
 
-          const keys = AccessKeyManager.loadKeys();
           const totalStudents = students.length;
           const approvedCount = students.filter((s) => s.status === 'approved').length;
           const pendingCount = students.filter((s) => s.status === 'pending').length;
@@ -5771,7 +6099,7 @@
             : `
                 <tr>
                   <td colspan="6" class="admin-empty-row">
-                    Nenhum aluno cadastrado no banco criptografado ainda.
+                    Nenhum aluno cadastrado na nuvem ainda.
                   </td>
                 </tr>
               `;
@@ -5784,10 +6112,17 @@
                     <span class="status-dot" aria-hidden="true"></span>
                     MODO ADMINISTRADOR ATIVO
                   </span>
-                  <span class="operator-email">Painel Central // LMS Bitcólatras Anônimos</span>
+                  <span class="operator-email">Painel Central Cloud // LMS Bitcólatras Anônimos</span>
                 </div>
 
                 <div class="admin-topbar-actions">
+                  <button
+                    type="button"
+                    id="btn-admin-refresh"
+                    class="neon-box btn-neon btn-neon--compact"
+                  >
+                    ↻ Sincronizar
+                  </button>
                   <button
                     type="button"
                     id="btn-admin-view-courses"
@@ -5810,7 +6145,7 @@
                   DASHBOARD DO ADMINISTRADOR
                 </h1>
                 <p class="dashboard-lead">
-                  Gerencie chaves de acesso, aprove ou bloqueie alunos em tempo real e exporte cadastros do banco criptografado.
+                  Gerencie chaves de acesso, aprove ou bloqueie alunos remotamente em tempo real e exporte cadastros do banco criptografado em nuvem.
                 </p>
               </div>
 
@@ -5863,7 +6198,7 @@
                     autocomplete="off"
                     required
                   >
-                  <button type="submit" class="neon-box neon-box--success btn-neon btn-neon--compact">
+                  <button type="submit" id="btn-save-access-key" class="neon-box neon-box--success btn-neon btn-neon--compact">
                     Salvar Chave
                   </button>
                 </form>
@@ -5939,11 +6274,23 @@
             </section>
           `;
 
+          if (initialToast) {
+            this.showToast(initialToast, initialToastError);
+          }
+
           this.bindEvents(students);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
 
         bindEvents(students) {
+          const refreshBtn = document.getElementById('btn-admin-refresh');
+          if (refreshBtn) {
+            refreshBtn.addEventListener('click', () => {
+              AudioEngine.playSelect();
+              this.render('Dados sincronizados com a nuvem.');
+            });
+          }
+
           const viewCoursesBtn = document.getElementById('btn-admin-view-courses');
           if (viewCoursesBtn) {
             viewCoursesBtn.addEventListener('click', () => {
@@ -5959,7 +6306,7 @@
               AudioEngine.playSelect();
               AdminVideoManager.logout();
               AdminVideoManager.syncHeaderButton();
-              AuthUI.render();
+              AuthUI.render(false);
             });
           }
 
@@ -5975,18 +6322,20 @@
           }
 
           const addKeyForm = document.getElementById('admin-add-key-form');
+          const saveKeyBtn = document.getElementById('btn-save-access-key');
           if (addKeyForm && keyInput) {
-            addKeyForm.addEventListener('submit', (e) => {
+            addKeyForm.addEventListener('submit', async (e) => {
               e.preventDefault();
-              const res = AccessKeyManager.addKey(keyInput.value);
+              CloudSync.setButtonLoading(saveKeyBtn, true, 'A guardar...');
+              const res = await AccessKeyManager.addKey(keyInput.value);
               if (!res.ok) {
                 AudioEngine.playFailure();
+                CloudSync.setButtonLoading(saveKeyBtn, false);
                 this.showToast(`ERRO: ${res.error}`, true);
                 return;
               }
               AudioEngine.playSelect();
-              this.render();
-              this.showToast(`Chave "${res.key}" criada e salva com sucesso.`);
+              await this.render(`Chave "${res.key}" criada e salva na nuvem.`);
             });
           }
 
@@ -6003,12 +6352,18 @@
           });
 
           this.root.querySelectorAll('[data-delete-key]').forEach((btn) => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
               const keyVal = btn.getAttribute('data-delete-key');
+              CloudSync.setButtonLoading(btn, true, '...');
+              const res = await AccessKeyManager.removeKey(keyVal);
+              if (!res.ok) {
+                AudioEngine.playFailure();
+                CloudSync.setButtonLoading(btn, false);
+                this.showToast(res.error || CloudSync.OFFLINE_MESSAGE, true);
+                return;
+              }
               AudioEngine.playSelect();
-              AccessKeyManager.removeKey(keyVal);
-              this.render();
-              this.showToast(`Chave "${keyVal}" removida.`);
+              await this.render(`Chave "${keyVal}" removida da nuvem.`);
             });
           });
 
@@ -6050,30 +6405,48 @@
             });
           });
 
-          // Ações Rápidas por Linha
+          // Ações Rápidas por Linha (Assíncronas no Firestore)
           this.root.querySelectorAll('[data-action][data-email]').forEach((btn) => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
               const action = btn.getAttribute('data-action');
               const email = btn.getAttribute('data-email');
 
               if (action === 'approve') {
-                AuthManager.setUserStatus(email, 'approved');
+                CloudSync.setButtonLoading(btn, true, 'A guardar...');
+                const res = await AuthManager.setUserStatus(email, 'approved');
+                if (!res.ok) {
+                  AudioEngine.playFailure();
+                  CloudSync.setButtonLoading(btn, false);
+                  this.showToast(res.error || CloudSync.OFFLINE_MESSAGE, true);
+                  return;
+                }
                 AudioEngine.playSelect();
-                this.render();
-                this.showToast(`Acesso LIBERADO para ${email}.`);
+                await this.render(`Acesso LIBERADO para ${email}.`);
               } else if (action === 'block') {
-                AuthManager.setUserStatus(email, 'blocked');
+                CloudSync.setButtonLoading(btn, true, 'A guardar...');
+                const res = await AuthManager.setUserStatus(email, 'blocked');
+                if (!res.ok) {
+                  AudioEngine.playFailure();
+                  CloudSync.setButtonLoading(btn, false);
+                  this.showToast(res.error || CloudSync.OFFLINE_MESSAGE, true);
+                  return;
+                }
                 AudioEngine.playSelect();
-                this.render();
-                this.showToast(`Acesso BLOQUEADO para ${email}.`);
+                await this.render(`Acesso BLOQUEADO para ${email}.`);
               } else if (action === 'delete') {
                 const confirmed = window.confirm(`Confirmar exclusão definitiva do cadastro "${email}"?`);
                 if (!confirmed) return;
-                AuthManager.deleteUser(email);
+                CloudSync.setButtonLoading(btn, true, 'A guardar...');
+                const res = await AuthManager.deleteUser(email);
+                if (!res.ok) {
+                  AudioEngine.playFailure();
+                  CloudSync.setButtonLoading(btn, false);
+                  this.showToast(res.error || CloudSync.OFFLINE_MESSAGE, true);
+                  return;
+                }
                 this.selectedEmails.delete(email);
                 AudioEngine.playSelect();
-                this.render();
-                this.showToast(`Cadastro "${email}" excluído definitivamente.`);
+                await this.render(`Cadastro "${email}" excluído definitivamente.`);
               }
             });
           });
@@ -6802,7 +7175,7 @@
             updateAnsweredCount();
           });
 
-          form.addEventListener('submit', (event) => {
+          form.addEventListener('submit', async (event) => {
             event.preventDefault();
 
             let firstMissingCard = null;
@@ -6843,8 +7216,11 @@
             const exactPercent = questions.length > 0 ? (correctCount / questions.length) * 100 : 0;
             const passed = exactPercent >= PASSING_THRESHOLD;
 
-            if (passed) {
-              AuthManager.markPhaseApproved(courseId, phaseIndex, exactPercent);
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (passed && AuthManager.getSession()) {
+              CloudSync.setButtonLoading(submitBtn, true, 'A guardar...');
+              await AuthManager.markPhaseApproved(courseId, phaseIndex, exactPercent);
+              CloudSync.setButtonLoading(submitBtn, false);
             }
 
             this.renderQuizResult({
@@ -7069,15 +7445,28 @@
         mode: 'login', // 'login' | 'register' | 'pending'
         pendingEmail: '',
 
-        init() {
+        async init() {
           this.root = document.getElementById('app');
           if (!this.root) return;
           CourseUI.init(this.root);
-          this.render();
+          await this.render(true);
         },
 
-        render() {
-          const session = AuthManager.getSession();
+        async render(syncFromCloud = false) {
+          let session = AuthManager.getSession();
+
+          if (syncFromCloud && AuthManager.readLocalSessionPointer()) {
+            this.root.classList.remove('app--top');
+            this.root.innerHTML = `
+              <section class="cloud-loading-card neon-box view-enter" role="status">
+                <div class="cloud-spinner" aria-hidden="true"></div>
+                <h1 class="auth-title neon-text-primary">A verificar...</h1>
+                <p class="auth-subtitle">Sincronizando credencial e progresso na nuvem.</p>
+              </section>
+            `;
+            session = await AuthManager.syncSession();
+          }
+
           this.root.innerHTML = '';
 
           if (session) {
@@ -7366,7 +7755,9 @@
           });
         },
 
-        handleAuthSubmit() {
+        async handleAuthSubmit() {
+          const form = document.getElementById('auth-form');
+          const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
           const emailInput = document.getElementById('auth-email');
           const phoneDdiInput = document.getElementById('auth-phone-ddi');
           const phoneNumberInput = document.getElementById('auth-phone-number');
@@ -7380,18 +7771,28 @@
 
           const email = emailInput.value;
           const password = passwordInput.value;
-          const result = this.mode === 'register'
-            ? AuthManager.register({
-                email,
-                phoneDdi: phoneDdiInput ? phoneDdiInput.value : '+55',
-                phoneNumber: phoneNumberInput ? phoneNumberInput.value : '',
-                accessKey: accessKeyInput ? accessKeyInput.value : '',
-                password,
-                confirmPassword: confirmInput ? confirmInput.value : undefined
-              })
-            : AuthManager.login(email, password);
+          const isRegister = this.mode === 'register';
+
+          CloudSync.setButtonLoading(submitBtn, true, isRegister ? 'A guardar...' : 'A verificar...');
+
+          let result;
+          try {
+            result = isRegister
+              ? await AuthManager.register({
+                  email,
+                  phoneDdi: phoneDdiInput ? phoneDdiInput.value : '+55',
+                  phoneNumber: phoneNumberInput ? phoneNumberInput.value : '',
+                  accessKey: accessKeyInput ? accessKeyInput.value : '',
+                  password,
+                  confirmPassword: confirmInput ? confirmInput.value : undefined
+                })
+              : await AuthManager.login(email, password);
+          } catch (err) {
+            result = { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
 
           if (!result.ok) {
+            CloudSync.setButtonLoading(submitBtn, false);
             AudioEngine.playFailure();
             const fieldMap = {
               email: emailInput,
@@ -7423,7 +7824,7 @@
           }
 
           AudioEngine.playSelect();
-          this.render();
+          await this.render(false);
         },
 
         showError(message) {
@@ -7441,12 +7842,18 @@
         }
       };
 
-      document.addEventListener('DOMContentLoaded', () => {
+      const bootstrapPlatform = () => {
         AudioEngine.init();
         VisualEngine.init();
         AdminVideoManager.init();
         AuthUI.init();
-      });
+      };
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrapPlatform);
+      } else {
+        bootstrapPlatform();
+      }
     })();
   </script>
 </body>
