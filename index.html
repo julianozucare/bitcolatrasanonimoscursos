@@ -2950,6 +2950,276 @@
       pointer-events: none;
     }
 
+    /* =========================================================================
+       10D. CASHBACK BITCÓLATRAS — CARD PROMO, DRAG-AND-DROP & SUPORTE
+    ========================================================================== */
+    .cashback-promo-card {
+      width: 100%;
+      appearance: none;
+      text-align: left;
+      cursor: pointer;
+      padding: clamp(1.25rem, 3vw, 1.75rem);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.1rem;
+      border: 1.5px solid color-mix(in srgb, var(--neon-tertiary) 75%, var(--neon-primary) 25%);
+      background:
+        radial-gradient(
+          circle at 12% 20%,
+          color-mix(in srgb, var(--neon-tertiary) 20%, transparent) 0%,
+          transparent 55%
+        ),
+        linear-gradient(
+          145deg,
+          color-mix(in srgb, var(--bg-color) 88%, var(--neon-tertiary) 12%),
+          color-mix(in srgb, var(--bg-color) 92%, var(--neon-secondary) 8%)
+        );
+      box-shadow:
+        inset 0 0 18px color-mix(in srgb, var(--neon-tertiary) 18%, transparent),
+        0 0 14px color-mix(in srgb, var(--neon-tertiary) 32%, transparent),
+        0 0 28px color-mix(in srgb, var(--neon-secondary) 20%, transparent);
+      transition: transform var(--transition-fast), box-shadow var(--transition-base), border-color var(--transition-fast);
+    }
+
+    .cashback-promo-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--neon-tertiary);
+      box-shadow:
+        inset 0 0 22px color-mix(in srgb, var(--neon-tertiary) 28%, transparent),
+        0 0 16px var(--neon-tertiary),
+        0 0 36px color-mix(in srgb, var(--neon-tertiary) 45%, transparent);
+    }
+
+    .cashback-promo-card:focus-visible {
+      outline: 2px solid var(--neon-primary);
+      outline-offset: 3px;
+    }
+
+    .cashback-promo-main {
+      display: flex;
+      align-items: center;
+      gap: 1.1rem;
+      flex: 1 1 300px;
+    }
+
+    .cashback-promo-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 1.7rem;
+      background: color-mix(in srgb, var(--neon-tertiary) 18%, var(--bg-color));
+      border: 1.5px solid var(--neon-tertiary);
+      box-shadow:
+        0 0 12px color-mix(in srgb, var(--neon-tertiary) 65%, transparent),
+        inset 0 0 10px color-mix(in srgb, var(--neon-tertiary) 30%, transparent);
+    }
+
+    .cashback-promo-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.12rem, 2.5vw, 1.45rem);
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--neon-tertiary);
+      text-shadow:
+        0 0 6px color-mix(in srgb, var(--neon-tertiary) 80%, transparent),
+        0 0 18px color-mix(in srgb, var(--neon-tertiary) 45%, transparent);
+      margin-bottom: 0.25rem;
+    }
+
+    .cashback-promo-subtitle {
+      font-size: 1rem;
+      line-height: 1.5;
+      color: var(--text-base);
+    }
+
+    .cashback-promo-cta {
+      font-family: var(--font-display);
+      font-size: 0.84rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--bg-color);
+      background: var(--neon-tertiary);
+      padding: 0.72rem 1.2rem;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--neon-tertiary) 65%, transparent);
+      white-space: nowrap;
+    }
+
+    .cashback-panel {
+      width: 100%;
+      max-width: 740px;
+      margin: 0 auto;
+      padding: clamp(1.5rem, 3.8vw, 2.4rem);
+      display: flex;
+      flex-direction: column;
+      gap: 1.35rem;
+    }
+
+    .dropzone-neon {
+      position: relative;
+      padding: clamp(1.6rem, 4vw, 2.5rem) 1.25rem;
+      border-radius: var(--radius-md);
+      border: 2px dashed color-mix(in srgb, var(--neon-primary) 70%, transparent);
+      background: color-mix(in srgb, var(--bg-color) 88%, var(--neon-primary) 12%);
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      transition:
+        border-color var(--transition-fast),
+        background-color var(--transition-fast),
+        box-shadow var(--transition-base),
+        transform var(--transition-fast);
+    }
+
+    .dropzone-neon:hover,
+    .dropzone-neon.is-dragover {
+      border-color: var(--neon-tertiary);
+      background: color-mix(in srgb, var(--bg-color) 82%, var(--neon-tertiary) 18%);
+      box-shadow:
+        inset 0 0 22px color-mix(in srgb, var(--neon-tertiary) 24%, transparent),
+        0 0 22px color-mix(in srgb, var(--neon-tertiary) 45%, transparent);
+      transform: translateY(-2px);
+    }
+
+    .dropzone-neon.has-file {
+      border-style: solid;
+      border-color: var(--color-success);
+      background: color-mix(in srgb, var(--bg-color) 88%, var(--color-success) 12%);
+      box-shadow:
+        inset 0 0 18px color-mix(in srgb, var(--color-success) 20%, transparent),
+        0 0 18px color-mix(in srgb, var(--color-success) 35%, transparent);
+    }
+
+    .dropzone-file-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .dropzone-icon {
+      font-size: 2.3rem;
+      filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neon-primary) 75%, transparent));
+    }
+
+    .dropzone-title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--neon-primary);
+    }
+
+    .dropzone-sub {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .dropzone-selected-file {
+      margin-top: 0.35rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--color-success) 75%, transparent);
+      background: color-mix(in srgb, var(--color-success) 14%, var(--bg-color));
+      color: var(--color-success);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      word-break: break-all;
+    }
+
+    .cashback-fake-box {
+      padding: 1.35rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--color-error);
+      background: color-mix(in srgb, var(--color-error) 12%, var(--bg-color));
+      box-shadow:
+        inset 0 0 18px color-mix(in srgb, var(--color-error) 22%, transparent),
+        0 0 22px color-mix(in srgb, var(--color-error) 40%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .cashback-fake-title {
+      font-family: var(--font-display);
+      font-size: 1.08rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-error);
+    }
+
+    .cashback-fake-reason {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      color: var(--text-base);
+      line-height: 1.55;
+    }
+
+    .cashback-contact-link {
+      align-self: flex-start;
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 0.35rem 0;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--neon-tertiary);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      cursor: pointer;
+      text-shadow: 0 0 10px color-mix(in srgb, var(--neon-tertiary) 65%, transparent);
+    }
+
+    .cashback-contact-link:hover {
+      color: var(--neon-primary);
+    }
+
+    .cashback-support-box {
+      padding: 1.25rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--neon-secondary) 65%, transparent);
+      background: color-mix(in srgb, var(--bg-color) 90%, var(--neon-secondary) 10%);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .neon-textarea {
+      width: 100%;
+      min-height: 120px;
+      resize: vertical;
+      padding: 0.9rem 1rem;
+      font-size: 1rem;
+      font-family: var(--font-mono);
+      color: var(--text-base);
+      background: var(--surface-input);
+      border: 1px solid color-mix(in srgb, var(--neon-primary) 45%, transparent);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+
+    .neon-textarea:focus {
+      border-color: var(--neon-primary);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--neon-primary) 35%, transparent);
+    }
+
     @media print {
       #bg-particles,
       .site-header,
@@ -6541,6 +6811,289 @@
       };
 
       /* =======================================================================
+         5D. MOTOR DE DIPLOMAS AUTENTICADOS & CASHBACK BITCÓLATRAS
+         Validação criptográfica cruzada com Firestore (users, diplomas,
+         cashback_pedidos e suporte_cashback) reaproveitando a instância `db`.
+      ======================================================================== */
+      const CashbackManager = {
+        DIPLOMAS_COLLECTION: 'diplomas',
+        PEDIDOS_COLLECTION: 'cashback_pedidos',
+        SUPORTE_COLLECTION: 'suporte_cashback',
+        DIPLOMA_SALT: 'BITCOLATRAS::DIPLOMA_AUTH_V1::21M',
+
+        computeDiplomaProof(email, courseId, issueDate) {
+          const normalizedEmail = AuthManager.normalizeEmail(email);
+          const certHash = CryptoUtils.sha256(`${normalizedEmail}:${courseId}:${issueDate}`).slice(0, 12).toUpperCase();
+          const emailHash = CryptoUtils.sha256(normalizedEmail).slice(0, 16).toUpperCase();
+          const signature = CryptoUtils.sha256(
+            `${this.DIPLOMA_SALT}:${certHash}:${normalizedEmail}:${courseId}`
+          ).slice(0, 24).toUpperCase();
+
+          return { certHash, emailHash, signature };
+        },
+
+        async registerIssuedDiploma({ email, courseId, courseTitle, issueDate, displayPercent, certHash, signature }) {
+          const normalizedEmail = AuthManager.normalizeEmail(email);
+          if (!normalizedEmail || !certHash) return false;
+          try {
+            await setDoc(doc(db, this.DIPLOMAS_COLLECTION, certHash), {
+              certHash,
+              courseId,
+              courseTitle,
+              ownerEmailEnc: CryptoUtils.encryptString(normalizedEmail),
+              ownerEmailHash: CryptoUtils.sha256(normalizedEmail),
+              signature,
+              issueDate,
+              scorePercent: displayPercent,
+              issuedAt: new Date().toISOString()
+            });
+            return true;
+          } catch (err) {
+            CloudSync.handleError(err);
+            return false;
+          }
+        },
+
+        downloadOfficialDiploma({ recipientName, courseId, courseTitle, issueDate, displayPercent, certHash, emailHash, signature }) {
+          const authToken = `BITCOLATRAS_DIPLOMA_V1|${certHash}|${courseId}|${emailHash}|${signature}`;
+          const diplomaHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Diploma Oficial — ${escapeHtml(courseTitle)} | Bitcólatras Anônimos</title>
+  <meta name="bitcolatras-diploma-proof" content="${escapeHtml(authToken)}">
+  <style>
+    body { margin:0; min-height:100vh; display:grid; place-items:center; background:#05060f; color:#e6f7ff; font-family: system-ui, -apple-system, sans-serif; padding:24px; }
+    .cert { max-width:780px; width:100%; padding:42px 32px; border-radius:16px; border:2px solid #f7e018; background:linear-gradient(160deg,#081423,#120822); box-shadow:0 0 36px rgba(0,240,255,.35), inset 0 0 24px rgba(247,224,24,.2); text-align:center; }
+    .seal { width:64px; height:64px; margin:0 auto 16px; border-radius:50%; background:#f7e018; color:#05060f; display:grid; place-items:center; font-size:30px; font-weight:900; box-shadow:0 0 22px #f7e018; }
+    .eyebrow { color:#f7e018; letter-spacing:3px; font-size:12px; font-family:monospace; }
+    h1 { color:#00f0ff; letter-spacing:2px; font-size:26px; margin:12px 0 18px; }
+    .recipient { display:inline-block; padding:10px 22px; border:1px solid #00ff9d; border-radius:8px; color:#00ff9d; font-family:monospace; font-size:18px; font-weight:700; margin:12px 0; }
+    .meta { margin-top:24px; padding-top:16px; border-top:1px solid rgba(0,240,255,.3); display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; font-family:monospace; font-size:13px; color:#9ec8d8; }
+    .proof { margin-top:18px; font-family:monospace; font-size:11px; color:#6d8b99; word-break:break-all; }
+  </style>
+</head>
+<body>
+  <article class="cert">
+    <div class="seal">₿</div>
+    <div class="eyebrow">BITCÓLATRAS ANÔNIMOS // DIPLOMA OFICIAL VERIFICÁVEL</div>
+    <h1>CERTIFICADO DE CONCLUSÃO DE MÓDULO</h1>
+    <p>Certificamos que o operador abaixo concluiu com excelência todas as etapas e avaliações do curso <strong>${escapeHtml(courseTitle)}</strong>, comprovando soberania absoluta sobre o tema:</p>
+    <div class="recipient">${escapeHtml(recipientName)}</div>
+    <div class="meta">
+      <span>Emissão: ${escapeHtml(issueDate)}</span>
+      <span>Aproveitamento Final: ${escapeHtml(displayPercent)}%</span>
+      <span>Selo Criptográfico: #${escapeHtml(certHash)}</span>
+    </div>
+    <div class="proof">ASSINATURA DIGITAL: ${escapeHtml(authToken)}</div>
+  </article>
+</body>
+</html>`;
+
+          const blob = new Blob([diplomaHtml], { type: 'text/html;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `diploma-bitcolatras-${courseId}-${certHash}.html`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        },
+
+        readFileAsInspectableText(file) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              try {
+                const buffer = reader.result;
+                const bytes = new Uint8Array(buffer);
+                const utf8Text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+                let latin1Text = '';
+                const maxScan = Math.min(bytes.length, 600000);
+                for (let i = 0; i < maxScan; i++) {
+                  const b = bytes[i];
+                  latin1Text += b >= 32 && b <= 126 ? String.fromCharCode(b) : ' ';
+                }
+                resolve(`${utf8Text}\n${latin1Text}`);
+              } catch (err) {
+                reject(err);
+              }
+            };
+            reader.onerror = () => reject(new Error('Falha ao ler arquivo enviado.'));
+            reader.readAsArrayBuffer(file);
+          });
+        },
+
+        hasCompletedCourse(userProgress, courseId) {
+          const course = COURSES_DB[courseId];
+          if (!course || !Array.isArray(course.phases) || course.phases.length === 0) return false;
+          const courseProg = userProgress && userProgress[courseId];
+          if (!courseProg || !Array.isArray(courseProg.completedPhases)) return false;
+          return course.phases.every((phase) => courseProg.completedPhases.includes(phase.id));
+        },
+
+        async validateUploadedDiploma(file, session, lightningAddress = '') {
+          if (!file) {
+            return { valid: false, reason: 'Nenhum arquivo de diploma foi selecionado.' };
+          }
+          if (!session || !session.email) {
+            return { valid: false, reason: 'Sessão do aluno não identificada.' };
+          }
+
+          let rawText = '';
+          try {
+            rawText = await this.readFileAsInspectableText(file);
+          } catch {
+            return { valid: false, reason: 'Não foi possível ler o arquivo enviado.' };
+          }
+
+          // 1. Extração da assinatura digital completa ou selo criptográfico do diploma
+          const tokenMatch = rawText.match(
+            /BITCOLATRAS_DIPLOMA_V1\|([A-F0-9]{12})\|([a-z0-9_-]+)\|([A-F0-9]{16})\|([A-F0-9]{24})/i
+          );
+          const sealMatch = rawText.match(/#([A-F0-9]{12})\b/i);
+
+          if (!tokenMatch && !sealMatch) {
+            return {
+              valid: false,
+              reason: 'O arquivo enviado não contém o selo criptográfico oficial da plataforma Bitcólatras Anônimos.'
+            };
+          }
+
+          const extractedCertHash = (tokenMatch ? tokenMatch[1] : sealMatch[1]).toUpperCase();
+          const extractedCourseId = tokenMatch ? tokenMatch[2].toLowerCase() : null;
+          const extractedEmailHash = tokenMatch ? tokenMatch[3].toUpperCase() : null;
+          const extractedSignature = tokenMatch ? tokenMatch[4].toUpperCase() : null;
+
+          const normalizedEmail = AuthManager.normalizeEmail(session.email);
+          const expectedEmailHashShort = CryptoUtils.sha256(normalizedEmail).slice(0, 16).toUpperCase();
+          const expectedEmailHashFull = CryptoUtils.sha256(normalizedEmail);
+
+          // 2. Cruzamento rigoroso com o Firebase Firestore (users + diplomas)
+          try {
+            const [userSnap, diplomaSnap] = await Promise.all([
+              getDoc(doc(db, AuthManager.USERS_COLLECTION, normalizedEmail)),
+              getDoc(doc(db, this.DIPLOMAS_COLLECTION, extractedCertHash))
+            ]);
+
+            const user = AuthManager.deserializeUserDoc(userSnap);
+            if (!user || user.status !== 'approved') {
+              return {
+                valid: false,
+                reason: 'Conta do aluno não autorizada ou bloqueada na base oficial.'
+              };
+            }
+
+            let verifiedCourseId = extractedCourseId;
+            let signatureMatched = false;
+
+            if (diplomaSnap.exists()) {
+              const dData = diplomaSnap.data() || {};
+              // Confirma que o diploma registrado no Firestore pertence ao aluno logado
+              if (dData.ownerEmailHash !== expectedEmailHashFull) {
+                return {
+                  valid: false,
+                  reason: 'FALSIFICAÇÃO DETECTADA: Este selo de diploma pertence a outro titular.'
+                };
+              }
+              verifiedCourseId = dData.courseId || verifiedCourseId;
+              const expectedSig = CryptoUtils.sha256(
+                `${this.DIPLOMA_SALT}:${extractedCertHash}:${normalizedEmail}:${verifiedCourseId}`
+              ).slice(0, 24).toUpperCase();
+
+              if (extractedSignature && extractedSignature !== expectedSig) {
+                return {
+                  valid: false,
+                  reason: 'FALSIFICAÇÃO DETECTADA: Assinatura criptográfica adulterada no documento.'
+                };
+              }
+              signatureMatched = dData.signature === expectedSig;
+            } else if (tokenMatch) {
+              // Valida matematicamente a assinatura embutida para o aluno logado
+              const expectedSig = CryptoUtils.sha256(
+                `${this.DIPLOMA_SALT}:${extractedCertHash}:${normalizedEmail}:${extractedCourseId}`
+              ).slice(0, 24).toUpperCase();
+
+              if (extractedEmailHash !== expectedEmailHashShort || extractedSignature !== expectedSig) {
+                return {
+                  valid: false,
+                  reason: 'FALSIFICAÇÃO DETECTADA: A assinatura digital do diploma não corresponde ao aluno logado.'
+                };
+              }
+              signatureMatched = true;
+            }
+
+            if (!signatureMatched || !verifiedCourseId || !COURSES_DB[verifiedCourseId]) {
+              return {
+                valid: false,
+                reason: 'FALSIFICAÇÃO DETECTADA: Registro de autenticidade não encontrado para este selo.'
+              };
+            }
+
+            // Verifica se o aluno realmente concluiu 100% das fases do curso no Firestore
+            if (!this.hasCompletedCourse(user.progress, verifiedCourseId)) {
+              return {
+                valid: false,
+                reason: 'FALSIFICAÇÃO DETECTADA: O histórico oficial na nuvem não confirma a conclusão completa deste curso pelo aluno logado.'
+              };
+            }
+
+            const courseTitle = COURSES_DB[verifiedCourseId].title;
+            const cleanLightning = String(lightningAddress || '').trim();
+
+            // Registra pedido validado de cashback no Firestore
+            await setDoc(doc(db, this.PEDIDOS_COLLECTION, `${verifiedCourseId}_${extractedCertHash}`), {
+              certHash: extractedCertHash,
+              courseId: verifiedCourseId,
+              courseTitle,
+              email: CryptoUtils.encryptString(normalizedEmail),
+              lightningAddress: cleanLightning ? CryptoUtils.encryptString(cleanLightning) : '',
+              fileName: file.name,
+              status: 'aprovado_aguardando_credito',
+              createdAt: new Date().toISOString()
+            });
+
+            return {
+              valid: true,
+              courseId: verifiedCourseId,
+              courseTitle,
+              certHash: extractedCertHash
+            };
+          } catch (err) {
+            return {
+              valid: false,
+              networkError: true,
+              reason: CloudSync.handleError(err)
+            };
+          }
+        },
+
+        async submitSupportTicket({ session, message, fileName, reason }) {
+          const cleanMsg = String(message || '').trim();
+          if (cleanMsg.length < 10) {
+            return { ok: false, error: 'Descreva sua reclamação com pelo menos 10 caracteres.' };
+          }
+          const ticketId = `SUP-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+          try {
+            await setDoc(doc(db, this.SUPORTE_COLLECTION, ticketId), {
+              ticketId,
+              email: CryptoUtils.encryptString(session ? session.email : 'desconhecido'),
+              telefone: CryptoUtils.encryptString(session && session.phone ? session.phone : ''),
+              mensagem: cleanMsg,
+              arquivoEnviado: String(fileName || 'Nenhum arquivo'),
+              motivoFalha: String(reason || 'Diploma inválido'),
+              status: 'aberto',
+              dataCriacao: new Date().toISOString()
+            });
+            return { ok: true, ticketId };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
+        }
+      };
+
+      /* =======================================================================
          6. CONTROLADOR DE CURSOS — DASHBOARD, FASES & MOTOR DE PROVA (CourseUI)
       ======================================================================== */
       const FUTURE_GHOST_MODULES = [
@@ -6806,12 +7359,40 @@
                 </p>
               </div>
 
+              ${!this.isAdminPreview ? `
+                <button
+                  type="button"
+                  id="btn-open-cashback"
+                  class="cashback-promo-card neon-box"
+                  aria-label="Abrir Cashback Bitcólatras"
+                >
+                  <div class="cashback-promo-main">
+                    <span class="cashback-promo-icon" aria-hidden="true">⚡</span>
+                    <div>
+                      <h2 class="cashback-promo-title">CASHBACK BITCÓLATRAS</h2>
+                      <p class="cashback-promo-subtitle">
+                        Receba 40% do que você pagou em Satoshi no seu endereço Lightning.
+                      </p>
+                    </div>
+                  </div>
+                  <span class="cashback-promo-cta">Resgatar Cashback &rarr;</span>
+                </button>
+              ` : ''}
+
               <div class="courses-grid" role="list">
                 ${cardsMarkup}
                 ${ghostCardsMarkup}
               </div>
             </section>
           `;
+
+          const cashbackBtn = document.getElementById('btn-open-cashback');
+          if (cashbackBtn) {
+            cashbackBtn.addEventListener('click', () => {
+              AudioEngine.playSelect();
+              this.renderCashback(session);
+            });
+          }
 
           const backAdminBtn = document.getElementById('btn-back-admin-panel');
           if (backAdminBtn) {
@@ -6841,6 +7422,299 @@
           });
 
           VisualEngine.bindCardParallax(this.root);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        renderCashback(session) {
+          if (!this.root) return;
+          const activeSession = session || AuthManager.getSession();
+          if (!activeSession) {
+            AuthUI.render(false);
+            return;
+          }
+
+          this.currentView = 'cashback';
+          this.root.classList.add('app--top');
+
+          let selectedFile = null;
+
+          this.root.innerHTML = `
+            <section class="phase-shell view-enter" aria-labelledby="cashback-heading">
+              <nav class="phase-nav" aria-label="Navegação do Cashback">
+                <button
+                  type="button"
+                  id="btn-cashback-back"
+                  class="neon-box btn-neon btn-neon--compact"
+                >
+                  &larr; Voltar ao Dashboard
+                </button>
+
+                <span class="phase-breadcrumb">
+                  ⚡ ECONOMIA CIRCULAR // LIGHTNING CASHBACK
+                </span>
+              </nav>
+
+              <article class="cashback-panel neon-box">
+                <header class="phase-header">
+                  <div class="phase-eyebrow-row">
+                    <span class="phase-eyebrow">PROTOCOLO DE RECOMPENSA EM SATOSHIS</span>
+                  </div>
+                  <h1 id="cashback-heading" class="phase-title neon-text-tertiary">
+                    CASHBACK BITCÓLATRAS
+                  </h1>
+                  <p class="dashboard-lead">
+                    Receba 40% do que você pagou em Satoshi no seu endereço Lightning.
+                    Envie abaixo o arquivo do seu diploma oficial de conclusão para validação criptográfica na nuvem.
+                  </p>
+                </header>
+
+                <form id="cashback-upload-form" class="auth-form" novalidate>
+                  <div class="field-group">
+                    <label class="field-label" for="cashback-lightning-input">
+                      Seu Endereço Lightning (Opcional para agilizar o crédito)
+                    </label>
+                    <input
+                      id="cashback-lightning-input"
+                      type="text"
+                      class="neon-input"
+                      placeholder="Ex: satoshi@walletofsatoshi.com ou lnbc..."
+                      autocomplete="off"
+                    >
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label" for="cashback-diploma-input">
+                      Upload do Diploma Oficial de Conclusão
+                    </label>
+                    <div id="cashback-dropzone" class="dropzone-neon">
+                      <input
+                        type="file"
+                        id="cashback-diploma-input"
+                        class="dropzone-file-input"
+                        accept=".html,.htm,.pdf,.txt,.json,.svg,.png,.jpg,.jpeg"
+                        aria-label="Selecionar ou arrastar arquivo do diploma"
+                      >
+                      <span class="dropzone-icon" aria-hidden="true">📄</span>
+                      <span class="dropzone-title">Arraste seu diploma aqui ou clique para selecionar</span>
+                      <span class="dropzone-sub">Formatos aceitos: Diploma Oficial (.html), PDF, SVG ou TXT autenticado</span>
+                      <span id="cashback-file-preview" class="dropzone-selected-file" style="display:none;"></span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    id="btn-validate-diploma"
+                    class="neon-box neon-box--success btn-neon btn-neon--pulse"
+                  >
+                    Validar Diploma e Solicitar Cashback
+                  </button>
+                </form>
+
+                <div id="cashback-result-area" aria-live="polite"></div>
+              </article>
+            </section>
+          `;
+
+          const backBtn = document.getElementById('btn-cashback-back');
+          if (backBtn) {
+            backBtn.addEventListener('click', () => {
+              AudioEngine.playSelect();
+              this.renderDashboard(AuthManager.getSession() || activeSession);
+            });
+          }
+
+          const dropzone = document.getElementById('cashback-dropzone');
+          const fileInput = document.getElementById('cashback-diploma-input');
+          const filePreview = document.getElementById('cashback-file-preview');
+          const resultArea = document.getElementById('cashback-result-area');
+          const uploadForm = document.getElementById('cashback-upload-form');
+          const validateBtn = document.getElementById('btn-validate-diploma');
+          const lightningInput = document.getElementById('cashback-lightning-input');
+
+          const setFile = (file) => {
+            selectedFile = file || null;
+            if (selectedFile && dropzone && filePreview) {
+              dropzone.classList.add('has-file');
+              const kb = Math.max(1, Math.round(selectedFile.size / 1024));
+              filePreview.textContent = `Arquivo selecionado: ${selectedFile.name} (${kb} KB)`;
+              filePreview.style.display = 'inline-block';
+              if (resultArea) resultArea.innerHTML = '';
+            }
+          };
+
+          if (fileInput) {
+            fileInput.addEventListener('change', () => {
+              if (fileInput.files && fileInput.files[0]) {
+                AudioEngine.playSelect();
+                setFile(fileInput.files[0]);
+              }
+            });
+          }
+
+          if (dropzone) {
+            ['dragenter', 'dragover'].forEach((evtName) => {
+              dropzone.addEventListener(evtName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.add('is-dragover');
+              });
+            });
+
+            ['dragleave', 'drop'].forEach((evtName) => {
+              dropzone.addEventListener(evtName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropzone.classList.remove('is-dragover');
+              });
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+              const files = e.dataTransfer && e.dataTransfer.files;
+              if (files && files[0]) {
+                AudioEngine.playSelect();
+                setFile(files[0]);
+              }
+            });
+          }
+
+          if (uploadForm) {
+            uploadForm.addEventListener('submit', async (e) => {
+              e.preventDefault();
+
+              if (!selectedFile) {
+                AudioEngine.playFailure();
+                if (resultArea) {
+                  resultArea.innerHTML = `
+                    <div class="auth-feedback is-error" role="alert">
+                      ERRO: Arraste ou selecione o arquivo do seu diploma antes de validar.
+                    </div>
+                  `;
+                }
+                return;
+              }
+
+              CloudSync.setButtonLoading(validateBtn, true, 'A verificar...');
+              const validation = await CashbackManager.validateUploadedDiploma(
+                selectedFile,
+                activeSession,
+                lightningInput ? lightningInput.value : ''
+              );
+              CloudSync.setButtonLoading(validateBtn, false);
+
+              if (validation.valid) {
+                // FLUXO SUCESSO (VÁLIDO) — Comemoração neon/partículas + mensagem exata
+                AudioEngine.playVictory();
+                VisualEngine.triggerVictoryConfetti();
+
+                if (resultArea) {
+                  resultArea.innerHTML = `
+                    <section class="result-card result-card--victory neon-box neon-box--success view-enter" role="status">
+                      <span class="victory-burst" aria-hidden="true"></span>
+                      <span class="victory-burst victory-burst--delayed" aria-hidden="true"></span>
+
+                      <span class="status-pill status-pill--active">
+                        <span class="status-dot" aria-hidden="true"></span>
+                        DIPLOMA AUTÊNTICO // CASHBACK APROVADO
+                      </span>
+
+                      <div class="welcome-banner-success">
+                        Em breve será creditado em até três dias úteis 45% do valor que pagou no curso específico do diploma.
+                      </div>
+
+                      <p class="result-score-detail">
+                        Curso Validado: <strong>${escapeHtml(validation.courseTitle)}</strong> &bull; Selo #${escapeHtml(validation.certHash)}
+                      </p>
+                    </section>
+                  `;
+                }
+              } else {
+                // FLUXO FALHA (FALSO/INVÁLIDO) — Alerta de falsificação + link para contatar o Administrador
+                AudioEngine.playFailure();
+
+                if (resultArea) {
+                  resultArea.innerHTML = `
+                    <div class="cashback-fake-box view-enter" role="alert">
+                      <h2 class="cashback-fake-title error-blink">
+                        ⚠ ALERTA DE FALSIFICAÇÃO — DIPLOMA INVÁLIDO
+                      </h2>
+                      <p class="cashback-fake-reason">
+                        Processo de cashback interrompido. ${escapeHtml(validation.reason)}
+                      </p>
+                      <button type="button" id="btn-cashback-contact-admin" class="cashback-contact-link">
+                        Acredita que houve um engano? Clique aqui para contatar o Administrador &rarr;
+                      </button>
+                      <div id="cashback-support-slot"></div>
+                    </div>
+                  `;
+
+                  const contactBtn = document.getElementById('btn-cashback-contact-admin');
+                  const supportSlot = document.getElementById('cashback-support-slot');
+                  if (contactBtn && supportSlot) {
+                    contactBtn.addEventListener('click', () => {
+                      AudioEngine.playSelect();
+                      supportSlot.innerHTML = `
+                        <form id="cashback-support-form" class="cashback-support-box view-enter" novalidate>
+                          <label class="field-label" for="cashback-support-textarea">
+                            Registrar Reclamação para o Administrador
+                          </label>
+                          <textarea
+                            id="cashback-support-textarea"
+                            class="neon-textarea"
+                            placeholder="Explique o ocorrido com seu diploma para análise da equipe administrativa..."
+                            required
+                          ></textarea>
+                          <div id="cashback-support-feedback" class="auth-feedback" role="alert" aria-live="assertive"></div>
+                          <button type="submit" id="btn-send-cashback-support" class="neon-box neon-box--secondary btn-neon btn-neon--compact">
+                            Enviar Reclamação ao Administrador
+                          </button>
+                        </form>
+                      `;
+
+                      const supportForm = document.getElementById('cashback-support-form');
+                      const supportTextarea = document.getElementById('cashback-support-textarea');
+                      const supportFeedback = document.getElementById('cashback-support-feedback');
+                      const sendSupportBtn = document.getElementById('btn-send-cashback-support');
+
+                      if (supportTextarea) supportTextarea.focus();
+
+                      if (supportForm) {
+                        supportForm.addEventListener('submit', async (ev) => {
+                          ev.preventDefault();
+                          CloudSync.setButtonLoading(sendSupportBtn, true, 'A guardar...');
+                          const res = await CashbackManager.submitSupportTicket({
+                            session: activeSession,
+                            message: supportTextarea ? supportTextarea.value : '',
+                            fileName: selectedFile ? selectedFile.name : '',
+                            reason: validation.reason
+                          });
+                          CloudSync.setButtonLoading(sendSupportBtn, false);
+
+                          if (!res.ok) {
+                            AudioEngine.playFailure();
+                            if (supportFeedback) {
+                              supportFeedback.className = 'auth-feedback';
+                              supportFeedback.textContent = res.error;
+                              void supportFeedback.offsetWidth;
+                              supportFeedback.classList.add('is-error');
+                            }
+                            return;
+                          }
+
+                          AudioEngine.playSelect();
+                          supportSlot.innerHTML = `
+                            <div class="admin-toast is-visible" role="status">
+                              ✓ Reclamação registrada com sucesso sob protocolo <strong>${escapeHtml(res.ticketId)}</strong>. O Administrador analisará o seu caso.
+                            </div>
+                          `;
+                        });
+                      }
+                    });
+                  }
+                }
+              }
+            });
+          }
+
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
 
@@ -7312,7 +8186,20 @@
               month: 'long',
               year: 'numeric'
             });
-            const certHash = CryptoUtils.sha256(`${recipientName}:${courseId}:${issueDate}`).slice(0, 12).toUpperCase();
+            const proof = CashbackManager.computeDiplomaProof(recipientName, courseId, issueDate);
+            const certHash = proof.certHash;
+
+            if (!hasNextPhase && session) {
+              CashbackManager.registerIssuedDiploma({
+                email: session.email,
+                courseId,
+                courseTitle: course.title,
+                issueDate,
+                displayPercent,
+                certHash: proof.certHash,
+                signature: proof.signature
+              });
+            }
 
             const certificateMarkup = !hasNextPhase
               ? `
@@ -7382,6 +8269,13 @@
                   <div class="result-actions">
                     <button
                       type="button"
+                      id="btn-download-diploma"
+                      class="neon-box neon-box--success btn-neon"
+                    >
+                      ⬇ Baixar Diploma Oficial
+                    </button>
+                    <button
+                      type="button"
                       id="btn-print-certificate"
                       class="neon-box neon-box--secondary btn-neon"
                     >
@@ -7390,7 +8284,7 @@
                     <button
                       type="button"
                       id="btn-victory-dashboard"
-                      class="neon-box neon-box--success btn-neon"
+                      class="neon-box btn-neon"
                     >
                       Retornar ao Dashboard
                     </button>
@@ -7402,6 +8296,23 @@
             // Acorde harmonioso crescente + explosão de confetes neon
             AudioEngine.playVictory();
             VisualEngine.triggerVictoryConfetti();
+
+            const downloadDiplomaBtn = document.getElementById('btn-download-diploma');
+            if (downloadDiplomaBtn) {
+              downloadDiplomaBtn.addEventListener('click', () => {
+                AudioEngine.playSelect();
+                CashbackManager.downloadOfficialDiploma({
+                  recipientName,
+                  courseId,
+                  courseTitle: course.title,
+                  issueDate,
+                  displayPercent,
+                  certHash: proof.certHash,
+                  emailHash: proof.emailHash,
+                  signature: proof.signature
+                });
+              });
+            }
 
             const printBtn = document.getElementById('btn-print-certificate');
             if (printBtn) {
