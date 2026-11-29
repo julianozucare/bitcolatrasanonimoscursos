@@ -3327,6 +3327,105 @@
       line-height: 1.55;
     }
 
+    /* Notificação Piscante de Protocolo Respondido (Central de Trilhas do Aluno) */
+    @keyframes successBlink {
+      0%, 100% {
+        border-color: var(--color-success);
+        box-shadow:
+          inset 0 0 14px color-mix(in srgb, var(--color-success) 26%, transparent),
+          0 0 12px var(--color-success),
+          0 0 28px color-mix(in srgb, var(--color-success) 60%, transparent);
+        transform: scale(1);
+      }
+      50% {
+        border-color: var(--neon-primary);
+        box-shadow:
+          inset 0 0 22px color-mix(in srgb, var(--neon-primary) 34%, transparent),
+          0 0 18px var(--neon-primary),
+          0 0 42px color-mix(in srgb, var(--color-success) 85%, transparent);
+        transform: scale(1.012);
+      }
+    }
+
+    .success-blink,
+    .info-blink {
+      animation: successBlink 1.35s ease-in-out infinite;
+    }
+
+    .student-reply-alerts {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .student-reply-alerts:empty {
+      display: none;
+    }
+
+    .btn-protocol-reply-alert {
+      width: 100%;
+      min-height: 54px;
+      padding: 0.95rem 1.35rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--color-success);
+      background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--bg-color) 76%, var(--color-success) 24%),
+        color-mix(in srgb, var(--bg-color) 84%, var(--neon-primary) 16%)
+      );
+      color: var(--color-success);
+      font-family: var(--font-display);
+      font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-shadow:
+        0 0 4px var(--text-base),
+        0 0 12px var(--color-success);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .btn-protocol-reply-alert:hover {
+      background: var(--color-success);
+      color: var(--bg-color);
+      text-shadow: none;
+    }
+
+    .student-reply-modal-box {
+      padding: 1.15rem 1.25rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--color-success);
+      background: color-mix(in srgb, var(--color-success) 13%, var(--bg-color));
+      box-shadow:
+        inset 0 0 18px color-mix(in srgb, var(--color-success) 22%, transparent),
+        0 0 18px color-mix(in srgb, var(--color-success) 38%, transparent);
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      line-height: 1.65;
+      color: var(--text-base);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .student-complaint-quote {
+      padding: 0.9rem 1.05rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: color-mix(in srgb, var(--bg-color) 90%, var(--neon-primary) 10%);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
     @media print {
       #bg-particles,
       .site-header,
@@ -3444,6 +3543,8 @@
       .btn-exam,
       .btn-victory-next,
       .error-blink,
+      .success-blink,
+      .info-blink,
       .victory-burst,
       .auth-feedback.is-error,
       .view-enter,
@@ -6664,7 +6765,7 @@
                             data-action="reply-support"
                             data-ticket-id="${escapeHtml(latestTicket.docId)}"
                           >
-                            Protocolo ${escapeHtml(latestTicket.protocolo || latestTicket.docId)} (Respondido)
+                            Protocolo ${escapeHtml(latestTicket.protocolo || latestTicket.docId)} (${latestTicket.status === 'finalizado' ? 'Finalizado' : 'Respondido'})
                           </button>
                         `
                         : '';
@@ -7550,6 +7651,13 @@
           );
         },
 
+        async listAnsweredSupportTickets(email) {
+          const userTickets = await this.listUserSupportTickets(email);
+          return userTickets.filter(
+            (t) => String(t.status || '').trim().toLowerCase() === 'respondido'
+          );
+        },
+
         async replySupportTicket(docId, replyText) {
           const cleanReply = String(replyText || '').trim();
           if (cleanReply.length < 3) {
@@ -7560,6 +7668,19 @@
               respostaAdmin: cleanReply,
               status: 'respondido',
               respondidoEm: new Date().toISOString()
+            });
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
+        },
+
+        async finalizeSupportTicket(docId) {
+          if (!docId) return { ok: false, error: 'Protocolo inválido.' };
+          try {
+            await updateDoc(doc(db, this.SUPORTE_COLLECTION, docId), {
+              status: 'finalizado',
+              finalizadoEm: new Date().toISOString()
             });
             return { ok: true };
           } catch (err) {
@@ -7835,6 +7956,8 @@
               </div>
 
               ${!this.isAdminPreview ? `
+                <div id="student-support-alerts-slot" class="student-reply-alerts" aria-live="polite"></div>
+
                 <button
                   type="button"
                   id="btn-open-cashback"
@@ -7860,6 +7983,10 @@
               </div>
             </section>
           `;
+
+          if (!this.isAdminPreview && session) {
+            this.loadAnsweredProtocolAlerts(session);
+          }
 
           const cashbackBtn = document.getElementById('btn-open-cashback');
           if (cashbackBtn) {
@@ -7898,6 +8025,149 @@
 
           VisualEngine.bindCardParallax(this.root);
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        async loadAnsweredProtocolAlerts(session) {
+          const slot = document.getElementById('student-support-alerts-slot');
+          if (!slot || !session || !session.email) return;
+
+          try {
+            const answeredTickets = await CashbackManager.listAnsweredSupportTickets(session.email);
+            if (!slot.isConnected) return;
+
+            if (!answeredTickets.length) {
+              slot.innerHTML = '';
+              return;
+            }
+
+            const ticketsMap = new Map();
+            slot.innerHTML = answeredTickets
+              .map((ticket) => {
+                const proto = ticket.protocolo || ticket.ticketId || ticket.docId;
+                ticketsMap.set(ticket.docId, ticket);
+                return `
+                  <button
+                    type="button"
+                    class="btn-protocol-reply-alert success-blink"
+                    data-student-reply-doc="${escapeHtml(ticket.docId)}"
+                    aria-label="Ler resposta do protocolo ${escapeHtml(proto)}"
+                  >
+                    🔔 Protocolo Respondido: ${escapeHtml(proto)}
+                  </button>
+                `;
+              })
+              .join('');
+
+            slot.querySelectorAll('[data-student-reply-doc]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const docId = btn.getAttribute('data-student-reply-doc');
+                const ticket = ticketsMap.get(docId);
+                if (ticket) {
+                  AudioEngine.playSelect();
+                  this.openStudentProtocolModal(ticket, session);
+                }
+              });
+            });
+          } catch {
+            // Mantém dashboard fluindo normalmente caso haja oscilação momentânea de rede
+          }
+        },
+
+        openStudentProtocolModal(ticket, session) {
+          const modalRoot = document.getElementById('admin-modal-root');
+          if (!modalRoot || !ticket) return;
+
+          const proto = ticket.protocolo || ticket.ticketId || ticket.docId;
+
+          const closeModal = () => {
+            modalRoot.innerHTML = '';
+            document.removeEventListener('keydown', onEsc);
+          };
+
+          const onEsc = (e) => {
+            if (e.key === 'Escape') closeModal();
+          };
+          document.addEventListener('keydown', onEsc);
+
+          modalRoot.innerHTML = `
+            <div class="admin-modal-backdrop" id="student-reply-backdrop" role="dialog" aria-modal="true" aria-labelledby="student-reply-title">
+              <div class="admin-modal admin-modal--wide neon-box neon-box--success view-enter">
+                <div class="admin-modal-head">
+                  <h2 id="student-reply-title" class="admin-modal-title neon-text-success">
+                    🔔 Protocolo ${escapeHtml(proto)}
+                  </h2>
+                  <button
+                    type="button"
+                    id="btn-close-student-reply-modal"
+                    class="admin-modal-close"
+                    aria-label="Fechar janela de resposta do suporte"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div class="admin-ticket-meta">
+                  <span><strong>Protocolo:</strong> <span class="neon-text-tertiary">${escapeHtml(proto)}</span></span>
+                  <span><strong>Respondido em:</strong> ${escapeHtml(formatDateTimeBR(ticket.respondidoEm || ticket.dataCriacao))}</span>
+                </div>
+
+                <div class="field-group">
+                  <span class="field-label">Sua Reclamação Original</span>
+                  <div class="student-complaint-quote">${escapeHtml(ticket.mensagem)}</div>
+                </div>
+
+                <div class="field-group">
+                  <span class="field-label neon-text-success">Resposta Oficial do Administrador</span>
+                  <div class="student-reply-modal-box">${escapeHtml(ticket.respostaAdmin)}</div>
+                </div>
+
+                <div id="student-reply-feedback" class="auth-feedback" role="alert" aria-live="assertive"></div>
+
+                <button
+                  type="button"
+                  id="btn-finalize-support-ticket"
+                  class="neon-box neon-box--success btn-neon"
+                >
+                  Marcar como Lido / Fechar Chamado
+                </button>
+              </div>
+            </div>
+          `;
+
+          const backdrop = document.getElementById('student-reply-backdrop');
+          const closeBtn = document.getElementById('btn-close-student-reply-modal');
+          const finalizeBtn = document.getElementById('btn-finalize-support-ticket');
+          const feedback = document.getElementById('student-reply-feedback');
+
+          if (closeBtn) closeBtn.addEventListener('click', closeModal);
+          if (backdrop) {
+            backdrop.addEventListener('click', (e) => {
+              if (e.target === backdrop) closeModal();
+            });
+          }
+
+          if (finalizeBtn) {
+            finalizeBtn.addEventListener('click', async () => {
+              CloudSync.setButtonLoading(finalizeBtn, true, 'A guardar...');
+              const res = await CashbackManager.finalizeSupportTicket(ticket.docId || proto);
+              CloudSync.setButtonLoading(finalizeBtn, false);
+
+              if (!res.ok) {
+                AudioEngine.playFailure();
+                if (feedback) {
+                  feedback.className = 'auth-feedback';
+                  feedback.textContent = res.error || CloudSync.OFFLINE_MESSAGE;
+                  void feedback.offsetWidth;
+                  feedback.classList.add('is-error');
+                }
+                return;
+              }
+
+              AudioEngine.playSelect();
+              closeModal();
+              await this.loadAnsweredProtocolAlerts(session);
+            });
+          }
         },
 
         renderCashback(session) {
@@ -8027,7 +8297,7 @@
                       <div class="student-ticket-card">
                         <div class="admin-ticket-meta">
                           <span><strong>Protocolo:</strong> <span class="neon-text-tertiary">${escapeHtml(proto)}</span></span>
-                          <span><strong>Status:</strong> ${t.status === 'respondido' ? 'Respondido pelo Admin' : 'Aguardando Análise'}</span>
+                          <span><strong>Status:</strong> ${t.status === 'finalizado' ? 'Finalizado (Lido)' : t.status === 'respondido' ? 'Respondido pelo Admin' : 'Aguardando Análise'}</span>
                           <span><strong>Enviado em:</strong> ${escapeHtml(formatDateTimeBR(t.dataCriacao))}</span>
                         </div>
                         <p class="cashback-fake-reason"><strong>Sua mensagem:</strong> ${escapeHtml(t.mensagem)}</p>
