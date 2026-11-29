@@ -3220,6 +3220,113 @@
       box-shadow: 0 0 14px color-mix(in srgb, var(--neon-primary) 35%, transparent);
     }
 
+    /* Controles de Diploma/Cashback & Suporte no Painel Admin e Visão do Aluno */
+    .diploma-cell-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.4rem;
+    }
+
+    .diploma-lightning-hint {
+      font-size: 0.74rem;
+      color: var(--neon-tertiary);
+      max-width: 190px;
+      word-break: break-all;
+    }
+
+    .btn-admin-mini--cashback {
+      color: var(--neon-tertiary);
+      border: 1px solid color-mix(in srgb, var(--neon-tertiary) 80%, transparent);
+      background: color-mix(in srgb, var(--neon-tertiary) 12%, var(--bg-color));
+      box-shadow: 0 0 10px color-mix(in srgb, var(--neon-tertiary) 35%, transparent);
+    }
+
+    .btn-admin-mini--cashback:hover {
+      background: var(--neon-tertiary);
+      color: var(--bg-color);
+    }
+
+    .btn-admin-mini--support-alert {
+      color: var(--text-base);
+      border: 1.5px solid var(--color-error);
+      background: color-mix(in srgb, var(--color-error) 24%, var(--bg-color));
+      box-shadow:
+        0 0 10px var(--color-error),
+        0 0 20px color-mix(in srgb, var(--color-error) 55%, transparent);
+    }
+
+    .btn-admin-mini--support-alert:hover {
+      background: var(--color-error);
+      color: var(--text-base);
+    }
+
+    .btn-admin-mini--support-done {
+      color: var(--neon-primary);
+      border: 1px solid color-mix(in srgb, var(--neon-primary) 65%, transparent);
+    }
+
+    .btn-admin-mini--support-done:hover {
+      background: var(--neon-primary);
+      color: var(--bg-color);
+    }
+
+    .admin-modal--wide {
+      max-width: 560px;
+    }
+
+    .admin-ticket-quote {
+      padding: 1rem 1.1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--color-error) 55%, transparent);
+      background: color-mix(in srgb, var(--color-error) 8%, var(--bg-color));
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--text-base);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .admin-ticket-meta {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .student-support-history {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+      margin-top: 0.5rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .student-ticket-card {
+      padding: 1rem 1.15rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--neon-primary) 45%, transparent);
+      background: color-mix(in srgb, var(--bg-color) 90%, var(--neon-primary) 10%);
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .student-admin-reply {
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--color-success) 75%, transparent);
+      background: color-mix(in srgb, var(--color-success) 12%, var(--bg-color));
+      color: var(--text-base);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+
     @media print {
       #bg-particles,
       .site-header,
@@ -5269,6 +5376,7 @@
           const email = this.normalizeEmail(this.decryptField(data.email, docIdEmail) || docIdEmail);
           const phone = this.decryptField(data.telefone || data.phone, '—');
           const accessKeyUsed = this.decryptField(data.accessKeyUsed, '—');
+          const cashbackLightning = this.decryptField(data.cashbackLightning, '');
 
           return {
             email,
@@ -5278,7 +5386,12 @@
             status: data.status || 'pending',
             celebratedApproval: Boolean(data.celebratedApproval),
             createdAt: data.dataCadastro || data.createdAt || '',
-            progress: data.progress && typeof data.progress === 'object' ? data.progress : {}
+            progress: data.progress && typeof data.progress === 'object' ? data.progress : {},
+            cashbackStatus: data.cashbackStatus || 'pending',
+            cashbackCourse: data.cashbackCourse || '',
+            cashbackCertHash: data.cashbackCertHash || '',
+            cashbackLightning,
+            cashbackPaidAt: data.cashbackPaidAt || ''
           };
         }
 
@@ -5531,11 +5644,40 @@
                 status: user.status || 'pending',
                 createdAt: user.createdAt || '',
                 accessKeyUsed: user.accessKeyUsed || '—',
-                celebratedApproval: Boolean(user.celebratedApproval)
+                celebratedApproval: Boolean(user.celebratedApproval),
+                cashbackStatus: user.cashbackStatus || 'pending',
+                cashbackCourse: user.cashbackCourse || '',
+                cashbackCertHash: user.cashbackCertHash || '',
+                cashbackLightning: user.cashbackLightning || '',
+                cashbackPaidAt: user.cashbackPaidAt || ''
               });
             }
           });
           return list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        }
+
+        static async markCashbackPaid(email) {
+          const normalized = this.normalizeEmail(email);
+          try {
+            const userRef = doc(db, this.USERS_COLLECTION, normalized);
+            const snap = await getDoc(userRef);
+            if (!snap.exists()) return { ok: false, error: 'Aluno não encontrado.' };
+
+            const nowIso = new Date().toISOString();
+            await updateDoc(userRef, {
+              cashbackStatus: 'paid',
+              cashbackPaidAt: nowIso,
+              cashbackUpdatedAt: nowIso
+            });
+
+            if (this.cachedSession && this.cachedSession.email === normalized) {
+              this.cachedSession.cashbackStatus = 'paid';
+            }
+
+            return { ok: true };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
         }
 
         static async setUserStatus(email, nextStatus) {
@@ -6182,6 +6324,126 @@
           return { label: 'Aguardando', cssClass: 'student-status-badge--pending' };
         },
 
+        getDiplomaMeta(cashbackStatus) {
+          if (cashbackStatus === 'paid') {
+            return { label: 'Pago', cssClass: 'student-status-badge--approved' };
+          }
+          if (cashbackStatus === 'validated') {
+            return { label: 'Diploma Validado', cssClass: 'student-status-badge--pending' };
+          }
+          return { label: 'Pendente', cssClass: 'student-status-badge--blocked' };
+        },
+
+        openSupportReplyModal(ticket) {
+          const modalRoot = document.getElementById('admin-modal-root');
+          if (!modalRoot || !ticket) return;
+
+          const closeModal = () => {
+            modalRoot.innerHTML = '';
+            document.removeEventListener('keydown', onEsc);
+          };
+
+          const onEsc = (e) => {
+            if (e.key === 'Escape') closeModal();
+          };
+          document.addEventListener('keydown', onEsc);
+
+          modalRoot.innerHTML = `
+            <div class="admin-modal-backdrop" id="admin-support-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-support-title">
+              <div class="admin-modal admin-modal--wide neon-box neon-box--secondary view-enter">
+                <div class="admin-modal-head">
+                  <h2 id="admin-support-title" class="admin-modal-title neon-text-secondary">
+                    Suporte Cashback // Responder Reclamação
+                  </h2>
+                  <button
+                    type="button"
+                    id="btn-close-support-modal"
+                    class="admin-modal-close"
+                    aria-label="Fechar modal de suporte"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div class="admin-ticket-meta">
+                  <span><strong>Aluno:</strong> ${escapeHtml(ticket.email)}</span>
+                  <span><strong>Protocolo:</strong> ${escapeHtml(ticket.ticketId)}</span>
+                  <span><strong>Data:</strong> ${escapeHtml(formatDateTimeBR(ticket.dataCriacao))}</span>
+                  <span><strong>Arquivo:</strong> ${escapeHtml(ticket.arquivoEnviado)}</span>
+                </div>
+
+                <div class="field-group">
+                  <span class="field-label">Reclamação Enviada pelo Aluno</span>
+                  <div class="admin-ticket-quote">${escapeHtml(ticket.mensagem)}</div>
+                </div>
+
+                <form id="admin-support-reply-form" class="auth-form" novalidate>
+                  <div class="field-group">
+                    <label class="field-label" for="admin-support-reply-textarea">
+                      Resposta do Administrador
+                    </label>
+                    <textarea
+                      id="admin-support-reply-textarea"
+                      class="neon-textarea"
+                      placeholder="Digite a resposta oficial que aparecerá na interface do aluno..."
+                      required
+                    >${escapeHtml(ticket.respostaAdmin || '')}</textarea>
+                  </div>
+
+                  <div id="admin-support-modal-feedback" class="auth-feedback" role="alert" aria-live="assertive"></div>
+
+                  <button type="submit" id="btn-submit-admin-reply" class="neon-box neon-box--success btn-neon">
+                    Enviar Resposta
+                  </button>
+                </form>
+              </div>
+            </div>
+          `;
+
+          const backdrop = document.getElementById('admin-support-backdrop');
+          const closeBtn = document.getElementById('btn-close-support-modal');
+          const replyForm = document.getElementById('admin-support-reply-form');
+          const replyTextarea = document.getElementById('admin-support-reply-textarea');
+          const feedback = document.getElementById('admin-support-modal-feedback');
+          const submitBtn = document.getElementById('btn-submit-admin-reply');
+
+          if (closeBtn) closeBtn.addEventListener('click', closeModal);
+          if (backdrop) {
+            backdrop.addEventListener('click', (e) => {
+              if (e.target === backdrop) closeModal();
+            });
+          }
+
+          if (replyTextarea) replyTextarea.focus();
+
+          if (replyForm) {
+            replyForm.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              CloudSync.setButtonLoading(submitBtn, true, 'A guardar...');
+              const res = await CashbackManager.replySupportTicket(
+                ticket.ticketId,
+                replyTextarea ? replyTextarea.value : ''
+              );
+              CloudSync.setButtonLoading(submitBtn, false);
+
+              if (!res.ok) {
+                AudioEngine.playFailure();
+                if (feedback) {
+                  feedback.className = 'auth-feedback';
+                  feedback.textContent = res.error;
+                  void feedback.offsetWidth;
+                  feedback.classList.add('is-error');
+                }
+                return;
+              }
+
+              AudioEngine.playSelect();
+              closeModal();
+              await this.render(`Resposta enviada para ${ticket.email} (Protocolo ${ticket.ticketId}).`);
+            });
+          }
+        },
+
         showToast(message, isError = false) {
           const toast = document.getElementById('admin-toast');
           if (!toast) return;
@@ -6246,10 +6508,12 @@
 
           let students = [];
           let keys = [];
+          let supportTickets = [];
           try {
-            [students, keys] = await Promise.all([
+            [students, keys, supportTickets] = await Promise.all([
               AuthManager.listAllUsers(),
-              AccessKeyManager.loadKeys()
+              AccessKeyManager.loadKeys(),
+              CashbackManager.listSupportTickets()
             ]);
           } catch (err) {
             CloudSync.handleError(err);
@@ -6273,10 +6537,22 @@
           const validEmails = new Set(students.map((s) => s.email));
           this.selectedEmails = new Set([...this.selectedEmails].filter((e) => validEmails.has(e)));
 
+          // Mapeia tickets de suporte_cashback por e-mail (priorizando tickets abertos)
+          const ticketsByEmail = new Map();
+          supportTickets.forEach((ticket) => {
+            const key = AuthManager.normalizeEmail(ticket.email);
+            const current = ticketsByEmail.get(key);
+            if (!current || (current.status !== 'aberto' && ticket.status === 'aberto')) {
+              ticketsByEmail.set(key, ticket);
+            }
+          });
+          const ticketsById = new Map(supportTickets.map((t) => [t.ticketId, t]));
+
           const totalStudents = students.length;
           const approvedCount = students.filter((s) => s.status === 'approved').length;
           const pendingCount = students.filter((s) => s.status === 'pending').length;
           const blockedCount = students.filter((s) => s.status === 'blocked').length;
+          const openTicketsCount = supportTickets.filter((t) => t.status === 'aberto').length;
 
           const allSelected = totalStudents > 0 && this.selectedEmails.size === totalStudents;
 
@@ -6312,7 +6588,69 @@
             ? students
                 .map((student) => {
                   const statusMeta = this.getStatusMeta(student.status);
+                  const diplomaMeta = this.getDiplomaMeta(student.cashbackStatus);
                   const isChecked = this.selectedEmails.has(student.email);
+                  const studentTicket = ticketsByEmail.get(AuthManager.normalizeEmail(student.email));
+                  const hasOpenTicket = studentTicket && studentTicket.status === 'aberto';
+
+                  const diplomaControlHtml =
+                    student.cashbackStatus === 'validated'
+                      ? `
+                        <div class="diploma-cell-wrap">
+                          <span class="student-status-badge ${diplomaMeta.cssClass}">
+                            ${escapeHtml(diplomaMeta.label)}
+                          </span>
+                          ${student.cashbackLightning ? `
+                            <span class="diploma-lightning-hint">⚡ ${escapeHtml(student.cashbackLightning)}</span>
+                          ` : ''}
+                          <button
+                            type="button"
+                            class="btn-admin-mini btn-admin-mini--cashback"
+                            data-action="mark-cashback-paid"
+                            data-email="${escapeHtml(student.email)}"
+                          >
+                            ⚡ Cashback Pago via Lightning
+                          </button>
+                        </div>
+                      `
+                      : student.cashbackStatus === 'paid'
+                        ? `
+                          <div class="diploma-cell-wrap">
+                            <span class="student-status-badge ${diplomaMeta.cssClass}">
+                              ⚡ Pago via Lightning
+                            </span>
+                          </div>
+                        `
+                        : `
+                          <span class="student-status-badge ${diplomaMeta.cssClass}">
+                            ${escapeHtml(diplomaMeta.label)}
+                          </span>
+                        `;
+
+                  const supportBtnHtml = hasOpenTicket
+                    ? `
+                      <button
+                        type="button"
+                        class="btn-admin-mini btn-admin-mini--support-alert error-blink"
+                        data-action="reply-support"
+                        data-ticket-id="${escapeHtml(studentTicket.ticketId)}"
+                      >
+                        ⚠ Responder Reclamação
+                      </button>
+                    `
+                    : studentTicket
+                      ? `
+                        <button
+                          type="button"
+                          class="btn-admin-mini btn-admin-mini--support-done"
+                          data-action="reply-support"
+                          data-ticket-id="${escapeHtml(studentTicket.ticketId)}"
+                        >
+                          Suporte (Respondido)
+                        </button>
+                      `
+                      : '';
+
                   return `
                     <tr>
                       <td>
@@ -6331,6 +6669,9 @@
                         <span class="student-status-badge ${statusMeta.cssClass}">
                           ${escapeHtml(statusMeta.label)}
                         </span>
+                      </td>
+                      <td>
+                        ${diplomaControlHtml}
                       </td>
                       <td>
                         <div class="admin-row-actions">
@@ -6352,6 +6693,7 @@
                           >
                             Bloquear Acesso
                           </button>
+                          ${supportBtnHtml}
                           <button
                             type="button"
                             class="btn-admin-mini btn-admin-mini--delete"
@@ -6368,7 +6710,7 @@
                 .join('')
             : `
                 <tr>
-                  <td colspan="6" class="admin-empty-row">
+                  <td colspan="7" class="admin-empty-row">
                     Nenhum aluno cadastrado na nuvem ainda.
                   </td>
                 </tr>
@@ -6439,6 +6781,10 @@
                 <div class="admin-kpi-card">
                   <span class="admin-kpi-label">Chaves Ativas</span>
                   <span class="admin-kpi-value admin-kpi-value--secondary">${keys.length}</span>
+                </div>
+                <div class="admin-kpi-card">
+                  <span class="admin-kpi-label">Suporte Aberto</span>
+                  <span class="admin-kpi-value ${openTicketsCount > 0 ? 'admin-kpi-value--blocked' : 'admin-kpi-value--success'}">${openTicketsCount}</span>
                 </div>
               </div>
 
@@ -6532,6 +6878,7 @@
                         <th>E-mail</th>
                         <th>Telefone</th>
                         <th>Status</th>
+                        <th>Diploma / Cashback</th>
                         <th>Ações Rápidas</th>
                       </tr>
                     </thead>
@@ -6548,11 +6895,11 @@
             this.showToast(initialToast, initialToastError);
           }
 
-          this.bindEvents(students);
+          this.bindEvents(students, ticketsById);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
 
-        bindEvents(students) {
+        bindEvents(students, ticketsById = new Map()) {
           const refreshBtn = document.getElementById('btn-admin-refresh');
           if (refreshBtn) {
             refreshBtn.addEventListener('click', () => {
@@ -6676,12 +7023,13 @@
           });
 
           // Ações Rápidas por Linha (Assíncronas no Firestore)
-          this.root.querySelectorAll('[data-action][data-email]').forEach((btn) => {
+          this.root.querySelectorAll('[data-action]').forEach((btn) => {
             btn.addEventListener('click', async () => {
               const action = btn.getAttribute('data-action');
               const email = btn.getAttribute('data-email');
+              const ticketId = btn.getAttribute('data-ticket-id');
 
-              if (action === 'approve') {
+              if (action === 'approve' && email) {
                 CloudSync.setButtonLoading(btn, true, 'A guardar...');
                 const res = await AuthManager.setUserStatus(email, 'approved');
                 if (!res.ok) {
@@ -6692,7 +7040,7 @@
                 }
                 AudioEngine.playSelect();
                 await this.render(`Acesso LIBERADO para ${email}.`);
-              } else if (action === 'block') {
+              } else if (action === 'block' && email) {
                 CloudSync.setButtonLoading(btn, true, 'A guardar...');
                 const res = await AuthManager.setUserStatus(email, 'blocked');
                 if (!res.ok) {
@@ -6703,7 +7051,24 @@
                 }
                 AudioEngine.playSelect();
                 await this.render(`Acesso BLOQUEADO para ${email}.`);
-              } else if (action === 'delete') {
+              } else if (action === 'mark-cashback-paid' && email) {
+                CloudSync.setButtonLoading(btn, true, 'A guardar...');
+                const res = await AuthManager.markCashbackPaid(email);
+                if (!res.ok) {
+                  AudioEngine.playFailure();
+                  CloudSync.setButtonLoading(btn, false);
+                  this.showToast(res.error || CloudSync.OFFLINE_MESSAGE, true);
+                  return;
+                }
+                AudioEngine.playSelect();
+                await this.render(`Cashback marcado como PAGO via Lightning para ${email}.`);
+              } else if (action === 'reply-support' && ticketId) {
+                const ticket = ticketsById.get(ticketId);
+                if (ticket) {
+                  AudioEngine.playSelect();
+                  this.openSupportReplyModal(ticket);
+                }
+              } else if (action === 'delete' && email) {
                 const confirmed = window.confirm(`Confirmar exclusão definitiva do cadastro "${email}"?`);
                 if (!confirmed) return;
                 CloudSync.setButtonLoading(btn, true, 'A guardar...');
@@ -7042,17 +7407,33 @@
             const courseTitle = COURSES_DB[verifiedCourseId].title;
             const cleanLightning = String(lightningAddress || '').trim();
 
-            // Registra pedido validado de cashback no Firestore
-            await setDoc(doc(db, this.PEDIDOS_COLLECTION, `${verifiedCourseId}_${extractedCertHash}`), {
-              certHash: extractedCertHash,
-              courseId: verifiedCourseId,
-              courseTitle,
-              email: CryptoUtils.encryptString(normalizedEmail),
-              lightningAddress: cleanLightning ? CryptoUtils.encryptString(cleanLightning) : '',
-              fileName: file.name,
-              status: 'aprovado_aguardando_credito',
-              createdAt: new Date().toISOString()
-            });
+            // Registra pedido validado de cashback no Firestore e atualiza status no documento do usuário
+            const nowIso = new Date().toISOString();
+            const encryptedLightning = cleanLightning ? CryptoUtils.encryptString(cleanLightning) : '';
+
+            await Promise.all([
+              setDoc(doc(db, this.PEDIDOS_COLLECTION, `${verifiedCourseId}_${extractedCertHash}`), {
+                certHash: extractedCertHash,
+                courseId: verifiedCourseId,
+                courseTitle,
+                email: CryptoUtils.encryptString(normalizedEmail),
+                lightningAddress: encryptedLightning,
+                fileName: file.name,
+                status: 'aprovado_aguardando_credito',
+                createdAt: nowIso
+              }),
+              updateDoc(doc(db, AuthManager.USERS_COLLECTION, normalizedEmail), {
+                cashbackStatus: 'validated',
+                cashbackCourse: courseTitle,
+                cashbackCertHash: extractedCertHash,
+                cashbackLightning: encryptedLightning,
+                cashbackUpdatedAt: nowIso
+              })
+            ]);
+
+            if (AuthManager.cachedSession && AuthManager.cachedSession.email === normalizedEmail) {
+              AuthManager.cachedSession.cashbackStatus = 'validated';
+            }
 
             return {
               valid: true,
@@ -7074,19 +7455,69 @@
           if (cleanMsg.length < 10) {
             return { ok: false, error: 'Descreva sua reclamação com pelo menos 10 caracteres.' };
           }
+          const normalizedEmail = session && session.email ? AuthManager.normalizeEmail(session.email) : 'desconhecido';
           const ticketId = `SUP-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
           try {
             await setDoc(doc(db, this.SUPORTE_COLLECTION, ticketId), {
               ticketId,
-              email: CryptoUtils.encryptString(session ? session.email : 'desconhecido'),
+              email: CryptoUtils.encryptString(normalizedEmail),
+              ownerEmailHash: CryptoUtils.sha256(normalizedEmail),
               telefone: CryptoUtils.encryptString(session && session.phone ? session.phone : ''),
               mensagem: cleanMsg,
               arquivoEnviado: String(fileName || 'Nenhum arquivo'),
               motivoFalha: String(reason || 'Diploma inválido'),
               status: 'aberto',
+              respostaAdmin: '',
+              respondidoEm: '',
               dataCriacao: new Date().toISOString()
             });
             return { ok: true, ticketId };
+          } catch (err) {
+            return { ok: false, networkError: true, error: CloudSync.handleError(err) };
+          }
+        },
+
+        async listSupportTickets() {
+          const snapshot = await getDocs(collection(db, this.SUPORTE_COLLECTION));
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data() || {};
+            list.push({
+              ticketId: data.ticketId || docSnap.id,
+              email: AuthManager.normalizeEmail(AuthManager.decryptField(data.email, '')),
+              ownerEmailHash: data.ownerEmailHash || '',
+              telefone: AuthManager.decryptField(data.telefone, '—'),
+              mensagem: data.mensagem || '',
+              arquivoEnviado: data.arquivoEnviado || '—',
+              motivoFalha: data.motivoFalha || '',
+              status: data.status || 'aberto',
+              respostaAdmin: data.respostaAdmin || '',
+              respondidoEm: data.respondidoEm || '',
+              dataCriacao: data.dataCriacao || ''
+            });
+          });
+          return list.sort((a, b) => new Date(b.dataCriacao || 0) - new Date(a.dataCriacao || 0));
+        },
+
+        async listUserSupportTickets(email) {
+          const normalized = AuthManager.normalizeEmail(email);
+          const expectedHash = CryptoUtils.sha256(normalized);
+          const all = await this.listSupportTickets();
+          return all.filter((t) => t.email === normalized || (t.ownerEmailHash && t.ownerEmailHash === expectedHash));
+        },
+
+        async replySupportTicket(ticketId, replyText) {
+          const cleanReply = String(replyText || '').trim();
+          if (cleanReply.length < 3) {
+            return { ok: false, error: 'Digite uma resposta com pelo menos 3 caracteres.' };
+          }
+          try {
+            await updateDoc(doc(db, this.SUPORTE_COLLECTION, ticketId), {
+              respostaAdmin: cleanReply,
+              status: 'respondido',
+              respondidoEm: new Date().toISOString()
+            });
+            return { ok: true };
           } catch (err) {
             return { ok: false, networkError: true, error: CloudSync.handleError(err) };
           }
@@ -7511,9 +7942,72 @@
                 </form>
 
                 <div id="cashback-result-area" aria-live="polite"></div>
+                <div id="cashback-student-updates" aria-live="polite"></div>
               </article>
             </section>
           `;
+
+          // Carrega assincronamente o status de pagamento do Cashback e respostas do Administrador
+          (async () => {
+            const updatesEl = document.getElementById('cashback-student-updates');
+            if (!updatesEl) return;
+            try {
+              const [userSnap, userTickets] = await Promise.all([
+                getDoc(doc(db, AuthManager.USERS_COLLECTION, AuthManager.normalizeEmail(activeSession.email))),
+                CashbackManager.listUserSupportTickets(activeSession.email)
+              ]);
+              if (!updatesEl.isConnected) return;
+
+              const userRecord = AuthManager.deserializeUserDoc(userSnap);
+              const blocks = [];
+
+              if (userRecord && userRecord.cashbackStatus === 'paid') {
+                blocks.push(`
+                  <div class="welcome-banner-success" role="status">
+                    ⚡ Cashback Pago via Lightning! (${escapeHtml(userRecord.cashbackCourse || 'Curso concluído')})
+                  </div>
+                `);
+              } else if (userRecord && userRecord.cashbackStatus === 'validated') {
+                blocks.push(`
+                  <div class="admin-toast is-visible" role="status">
+                    ✓ Seu diploma de <strong>${escapeHtml(userRecord.cashbackCourse || 'curso concluído')}</strong> já foi validado. Aguardando confirmação de pagamento via Lightning.
+                  </div>
+                `);
+              }
+
+              if (userTickets.length > 0) {
+                const cardsHtml = userTickets
+                  .map((t) => `
+                    <div class="student-ticket-card">
+                      <div class="admin-ticket-meta">
+                        <span><strong>Protocolo:</strong> ${escapeHtml(t.ticketId)}</span>
+                        <span><strong>Status:</strong> ${t.status === 'respondido' ? 'Respondido pelo Admin' : 'Aguardando Análise'}</span>
+                        <span><strong>Enviado em:</strong> ${escapeHtml(formatDateTimeBR(t.dataCriacao))}</span>
+                      </div>
+                      <p class="cashback-fake-reason"><strong>Sua mensagem:</strong> ${escapeHtml(t.mensagem)}</p>
+                      ${t.respostaAdmin ? `
+                        <div class="student-admin-reply">
+                          <strong>Resposta do Administrador (${escapeHtml(formatDateTimeBR(t.respondidoEm))}):</strong><br>
+                          ${escapeHtml(t.respostaAdmin)}
+                        </div>
+                      ` : ''}
+                    </div>
+                  `)
+                  .join('');
+
+                blocks.push(`
+                  <section class="student-support-history" aria-label="Chamados de suporte Cashback">
+                    <h2 class="admin-section-title neon-text-primary">Atendimento &amp; Respostas do Administrador</h2>
+                    ${cardsHtml}
+                  </section>
+                `);
+              }
+
+              updatesEl.innerHTML = blocks.join('');
+            } catch {
+              // Falha silenciosa de histórico complementar; ações explícitas já disparam alerta de rede
+            }
+          })();
 
           const backBtn = document.getElementById('btn-cashback-back');
           if (backBtn) {
