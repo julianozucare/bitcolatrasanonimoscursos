@@ -6338,6 +6338,9 @@
           const modalRoot = document.getElementById('admin-modal-root');
           if (!modalRoot || !ticket) return;
 
+          const protocolCode = ticket.protocolo || ticket.ticketId || ticket.docId;
+          const studentEmail = ticket.alunoEmail || ticket.email || '—';
+
           const closeModal = () => {
             modalRoot.innerHTML = '';
             document.removeEventListener('keydown', onEsc);
@@ -6353,7 +6356,7 @@
               <div class="admin-modal admin-modal--wide neon-box neon-box--secondary view-enter">
                 <div class="admin-modal-head">
                   <h2 id="admin-support-title" class="admin-modal-title neon-text-secondary">
-                    Suporte Cashback // Responder Reclamação
+                    Protocolo ${escapeHtml(protocolCode)}
                   </h2>
                   <button
                     type="button"
@@ -6366,8 +6369,8 @@
                 </div>
 
                 <div class="admin-ticket-meta">
-                  <span><strong>Aluno:</strong> ${escapeHtml(ticket.email)}</span>
-                  <span><strong>Protocolo:</strong> ${escapeHtml(ticket.ticketId)}</span>
+                  <span><strong>Protocolo:</strong> <span class="neon-text-tertiary">${escapeHtml(protocolCode)}</span></span>
+                  <span><strong>Aluno:</strong> ${escapeHtml(studentEmail)}</span>
                   <span><strong>Data:</strong> ${escapeHtml(formatDateTimeBR(ticket.dataCriacao))}</span>
                   <span><strong>Arquivo:</strong> ${escapeHtml(ticket.arquivoEnviado)}</span>
                 </div>
@@ -6421,7 +6424,7 @@
               e.preventDefault();
               CloudSync.setButtonLoading(submitBtn, true, 'A guardar...');
               const res = await CashbackManager.replySupportTicket(
-                ticket.ticketId,
+                ticket.docId || protocolCode,
                 replyTextarea ? replyTextarea.value : ''
               );
               CloudSync.setButtonLoading(submitBtn, false);
@@ -6439,7 +6442,7 @@
 
               AudioEngine.playSelect();
               closeModal();
-              await this.render(`Resposta enviada para ${ticket.email} (Protocolo ${ticket.ticketId}).`);
+              await this.render(`Protocolo ${protocolCode} respondido para ${studentEmail}.`);
             });
           }
         },
@@ -6537,22 +6540,30 @@
           const validEmails = new Set(students.map((s) => s.email));
           this.selectedEmails = new Set([...this.selectedEmails].filter((e) => validEmails.has(e)));
 
-          // Mapeia tickets de suporte_cashback por e-mail (priorizando tickets abertos)
-          const ticketsByEmail = new Map();
-          supportTickets.forEach((ticket) => {
-            const key = AuthManager.normalizeEmail(ticket.email);
-            const current = ticketsByEmail.get(key);
-            if (!current || (current.status !== 'aberto' && ticket.status === 'aberto')) {
-              ticketsByEmail.set(key, ticket);
-            }
+          // Cruzamento rígido entre users e suporte_cashback via alunoEmail normalizado (e fallback ownerEmailHash)
+          const ticketsById = new Map();
+          supportTickets.forEach((t) => {
+            ticketsById.set(t.docId, t);
+            if (t.protocolo) ticketsById.set(t.protocolo, t);
           });
-          const ticketsById = new Map(supportTickets.map((t) => [t.ticketId, t]));
+
+          const getStudentTickets = (studentEmail) => {
+            const normEmail = AuthManager.normalizeEmail(studentEmail);
+            const emailHash = CryptoUtils.sha256(normEmail);
+            return supportTickets.filter((ticket) => {
+              const ticketEmail = AuthManager.normalizeEmail(ticket.alunoEmail || ticket.email || '');
+              return (
+                (ticketEmail && ticketEmail === normEmail) ||
+                (ticket.ownerEmailHash && ticket.ownerEmailHash === emailHash)
+              );
+            });
+          };
 
           const totalStudents = students.length;
           const approvedCount = students.filter((s) => s.status === 'approved').length;
           const pendingCount = students.filter((s) => s.status === 'pending').length;
           const blockedCount = students.filter((s) => s.status === 'blocked').length;
-          const openTicketsCount = supportTickets.filter((t) => t.status === 'aberto').length;
+          const openTicketsCount = supportTickets.filter((t) => CashbackManager.isTicketOpen(t)).length;
 
           const allSelected = totalStudents > 0 && this.selectedEmails.size === totalStudents;
 
@@ -6590,8 +6601,9 @@
                   const statusMeta = this.getStatusMeta(student.status);
                   const diplomaMeta = this.getDiplomaMeta(student.cashbackStatus);
                   const isChecked = this.selectedEmails.has(student.email);
-                  const studentTicket = ticketsByEmail.get(AuthManager.normalizeEmail(student.email));
-                  const hasOpenTicket = studentTicket && studentTicket.status === 'aberto';
+                  const studentTickets = getStudentTickets(student.email);
+                  const openTickets = studentTickets.filter((t) => CashbackManager.isTicketOpen(t));
+                  const latestTicket = studentTickets[0] || null;
 
                   const diplomaControlHtml =
                     student.cashbackStatus === 'validated'
@@ -6627,29 +6639,35 @@
                           </span>
                         `;
 
-                  const supportBtnHtml = hasOpenTicket
-                    ? `
-                      <button
-                        type="button"
-                        class="btn-admin-mini btn-admin-mini--support-alert error-blink"
-                        data-action="reply-support"
-                        data-ticket-id="${escapeHtml(studentTicket.ticketId)}"
-                      >
-                        ⚠ Responder Reclamação
-                      </button>
-                    `
-                    : studentTicket
-                      ? `
-                        <button
-                          type="button"
-                          class="btn-admin-mini btn-admin-mini--support-done"
-                          data-action="reply-support"
-                          data-ticket-id="${escapeHtml(studentTicket.ticketId)}"
-                        >
-                          Suporte (Respondido)
-                        </button>
-                      `
-                      : '';
+                  const supportBtnHtml =
+                    openTickets.length > 0
+                      ? openTickets
+                          .map((openTicket) => {
+                            const proto = openTicket.protocolo || openTicket.ticketId || openTicket.docId;
+                            return `
+                              <button
+                                type="button"
+                                class="btn-admin-mini btn-admin-mini--support-alert error-blink"
+                                data-action="reply-support"
+                                data-ticket-id="${escapeHtml(openTicket.docId)}"
+                              >
+                                ⚠ Responder Protocolo ${escapeHtml(proto)}
+                              </button>
+                            `;
+                          })
+                          .join('')
+                      : latestTicket
+                        ? `
+                          <button
+                            type="button"
+                            class="btn-admin-mini btn-admin-mini--support-done"
+                            data-action="reply-support"
+                            data-ticket-id="${escapeHtml(latestTicket.docId)}"
+                          >
+                            Protocolo ${escapeHtml(latestTicket.protocolo || latestTicket.docId)} (Respondido)
+                          </button>
+                        `
+                        : '';
 
                   return `
                     <tr>
@@ -7450,16 +7468,30 @@
           }
         },
 
+        generateProtocolNumber() {
+          const timeCode = Date.now().toString(36).toUpperCase();
+          const randCode = Math.random().toString(36).slice(2, 6).toUpperCase();
+          return `CBK-${timeCode}-${randCode}`;
+        },
+
+        isTicketOpen(ticket) {
+          if (!ticket) return false;
+          const st = String(ticket.status || 'aberto').trim().toLowerCase();
+          return st === 'aberto' || st === 'pendente' || st === 'open';
+        },
+
         async submitSupportTicket({ session, message, fileName, reason }) {
           const cleanMsg = String(message || '').trim();
           if (cleanMsg.length < 10) {
             return { ok: false, error: 'Descreva sua reclamação com pelo menos 10 caracteres.' };
           }
-          const normalizedEmail = session && session.email ? AuthManager.normalizeEmail(session.email) : 'desconhecido';
-          const ticketId = `SUP-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+          const normalizedEmail = session && session.email ? AuthManager.normalizeEmail(session.email) : '';
+          const protocolo = this.generateProtocolNumber();
           try {
-            await setDoc(doc(db, this.SUPORTE_COLLECTION, ticketId), {
-              ticketId,
+            await setDoc(doc(db, this.SUPORTE_COLLECTION, protocolo), {
+              protocolo,
+              ticketId: protocolo,
+              alunoEmail: normalizedEmail,
               email: CryptoUtils.encryptString(normalizedEmail),
               ownerEmailHash: CryptoUtils.sha256(normalizedEmail),
               telefone: CryptoUtils.encryptString(session && session.phone ? session.phone : ''),
@@ -7471,7 +7503,7 @@
               respondidoEm: '',
               dataCriacao: new Date().toISOString()
             });
-            return { ok: true, ticketId };
+            return { ok: true, protocolo, ticketId: protocolo };
           } catch (err) {
             return { ok: false, networkError: true, error: CloudSync.handleError(err) };
           }
@@ -7482,10 +7514,17 @@
           const list = [];
           snapshot.forEach((docSnap) => {
             const data = docSnap.data() || {};
+            const resolvedEmail = AuthManager.normalizeEmail(
+              data.alunoEmail || AuthManager.decryptField(data.email, '') || ''
+            );
+            const protocolo = String(data.protocolo || data.ticketId || docSnap.id).trim();
             list.push({
-              ticketId: data.ticketId || docSnap.id,
-              email: AuthManager.normalizeEmail(AuthManager.decryptField(data.email, '')),
-              ownerEmailHash: data.ownerEmailHash || '',
+              docId: docSnap.id,
+              protocolo,
+              ticketId: protocolo,
+              alunoEmail: resolvedEmail,
+              email: resolvedEmail,
+              ownerEmailHash: data.ownerEmailHash || (resolvedEmail ? CryptoUtils.sha256(resolvedEmail) : ''),
               telefone: AuthManager.decryptField(data.telefone, '—'),
               mensagem: data.mensagem || '',
               arquivoEnviado: data.arquivoEnviado || '—',
@@ -7503,16 +7542,21 @@
           const normalized = AuthManager.normalizeEmail(email);
           const expectedHash = CryptoUtils.sha256(normalized);
           const all = await this.listSupportTickets();
-          return all.filter((t) => t.email === normalized || (t.ownerEmailHash && t.ownerEmailHash === expectedHash));
+          return all.filter(
+            (t) =>
+              t.alunoEmail === normalized ||
+              t.email === normalized ||
+              (t.ownerEmailHash && t.ownerEmailHash === expectedHash)
+          );
         },
 
-        async replySupportTicket(ticketId, replyText) {
+        async replySupportTicket(docId, replyText) {
           const cleanReply = String(replyText || '').trim();
           if (cleanReply.length < 3) {
             return { ok: false, error: 'Digite uma resposta com pelo menos 3 caracteres.' };
           }
           try {
-            await updateDoc(doc(db, this.SUPORTE_COLLECTION, ticketId), {
+            await updateDoc(doc(db, this.SUPORTE_COLLECTION, docId), {
               respostaAdmin: cleanReply,
               status: 'respondido',
               respondidoEm: new Date().toISOString()
@@ -7948,7 +7992,7 @@
           `;
 
           // Carrega assincronamente o status de pagamento do Cashback e respostas do Administrador
-          (async () => {
+          const loadStudentCashbackUpdates = async () => {
             const updatesEl = document.getElementById('cashback-student-updates');
             if (!updatesEl) return;
             try {
@@ -7977,27 +8021,30 @@
 
               if (userTickets.length > 0) {
                 const cardsHtml = userTickets
-                  .map((t) => `
-                    <div class="student-ticket-card">
-                      <div class="admin-ticket-meta">
-                        <span><strong>Protocolo:</strong> ${escapeHtml(t.ticketId)}</span>
-                        <span><strong>Status:</strong> ${t.status === 'respondido' ? 'Respondido pelo Admin' : 'Aguardando Análise'}</span>
-                        <span><strong>Enviado em:</strong> ${escapeHtml(formatDateTimeBR(t.dataCriacao))}</span>
-                      </div>
-                      <p class="cashback-fake-reason"><strong>Sua mensagem:</strong> ${escapeHtml(t.mensagem)}</p>
-                      ${t.respostaAdmin ? `
-                        <div class="student-admin-reply">
-                          <strong>Resposta do Administrador (${escapeHtml(formatDateTimeBR(t.respondidoEm))}):</strong><br>
-                          ${escapeHtml(t.respostaAdmin)}
+                  .map((t) => {
+                    const proto = t.protocolo || t.ticketId || t.docId;
+                    return `
+                      <div class="student-ticket-card">
+                        <div class="admin-ticket-meta">
+                          <span><strong>Protocolo:</strong> <span class="neon-text-tertiary">${escapeHtml(proto)}</span></span>
+                          <span><strong>Status:</strong> ${t.status === 'respondido' ? 'Respondido pelo Admin' : 'Aguardando Análise'}</span>
+                          <span><strong>Enviado em:</strong> ${escapeHtml(formatDateTimeBR(t.dataCriacao))}</span>
                         </div>
-                      ` : ''}
-                    </div>
-                  `)
+                        <p class="cashback-fake-reason"><strong>Sua mensagem:</strong> ${escapeHtml(t.mensagem)}</p>
+                        ${t.respostaAdmin ? `
+                          <div class="student-admin-reply">
+                            <strong>Resposta do Administrador (${escapeHtml(formatDateTimeBR(t.respondidoEm))}):</strong><br>
+                            ${escapeHtml(t.respostaAdmin)}
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  })
                   .join('');
 
                 blocks.push(`
                   <section class="student-support-history" aria-label="Chamados de suporte Cashback">
-                    <h2 class="admin-section-title neon-text-primary">Atendimento &amp; Respostas do Administrador</h2>
+                    <h2 class="admin-section-title neon-text-primary">Seus Protocolos &amp; Respostas do Administrador</h2>
                     ${cardsHtml}
                   </section>
                 `);
@@ -8007,7 +8054,9 @@
             } catch {
               // Falha silenciosa de histórico complementar; ações explícitas já disparam alerta de rede
             }
-          })();
+          };
+
+          loadStudentCashbackUpdates();
 
           const backBtn = document.getElementById('btn-cashback-back');
           if (backBtn) {
@@ -8197,9 +8246,10 @@
                           AudioEngine.playSelect();
                           supportSlot.innerHTML = `
                             <div class="admin-toast is-visible" role="status">
-                              ✓ Reclamação registrada com sucesso sob protocolo <strong>${escapeHtml(res.ticketId)}</strong>. O Administrador analisará o seu caso.
+                              Reclamação enviada com sucesso! Guarde o seu número de protocolo: <strong>${escapeHtml(res.protocolo)}</strong>
                             </div>
                           `;
+                          loadStudentCashbackUpdates();
                         });
                       }
                     });
